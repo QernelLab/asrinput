@@ -55,6 +55,9 @@ private fun Topic(@StringRes title: Int, @StringRes text: Int) =
 
 private class Work(val name: String, val by: String, val license: String, val url: String)
 
+/** Google Play wants the policy to be reachable from the app. */
+private const val PRIVACY_POLICY = "https://github.com/QernelLab/asrinput/blob/main/PRIVACY.md"
+
 private val works = listOf(
     Work("Qernel Voice", "QernelLab", "GPL-3.0-or-later", "https://github.com/QernelLab/asrinput"),
     Work("Offline Voice Input", "Noah Mühl", "Apache-2.0", "https://github.com/notune/android_transcribe_app"),
@@ -69,7 +72,7 @@ private val works = listOf(
 fun AboutScreen(activity: MainActivity) = ScrollScreen(stringResource(R.string.about), activity::back) {
     SectionCard {
         ListRow(stringResource(R.string.app_name), supporting = stringResource(R.string.version, BuildConfig.VERSION_NAME))
-        ListRow(stringResource(R.string.privacy), icon = R.drawable.ic_lock, supporting = stringResource(R.string.privacy_text))
+        ListRow(stringResource(R.string.privacy), icon = R.drawable.ic_lock, supporting = stringResource(R.string.privacy_text), onClick = { activity.openInBrowser(PRIVACY_POLICY) })
     }
     SectionCard {
         SectionTitle(stringResource(R.string.licenses))

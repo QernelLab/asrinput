@@ -13,8 +13,7 @@
 
 ## Google Play
 
-- **Privacy policy**: `PRIVACY.md`. **Data safety**: no data is collected or shared.
-- **Foreground service, microphone**: the user dictates with the voice keyboard and may hide the keyboard while speaking, if this is turned on in the settings.
+- [google-play.md](google-play.md) has the answers for all forms in Play Console.
 - Texts and images are in `fastlane/metadata/android`. `tools/make_store_images.py` makes the images again.
 
 ## Names that must stay
