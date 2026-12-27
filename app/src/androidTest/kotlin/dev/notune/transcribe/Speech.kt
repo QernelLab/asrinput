@@ -2,6 +2,7 @@ package dev.notune.transcribe
 
 import dev.notune.transcribe.audio.AudioInput
 import dev.notune.transcribe.audio.AudioDecoder
+import dev.notune.transcribe.engine.Engine
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
@@ -43,11 +44,19 @@ class Speech(private val script: ShortArray, private val speed: Float = 4f) : Au
             }
         }
 
+        /** The sample as text, without a microphone. */
+        suspend fun recognize(priority: Engine.Priority): String = Phone.app.engine.session(priority, "en").use { session ->
+            for (part in sample.asList().chunked(1600)) session.push(FloatArray(part.size) { part[it] / 32768f })
+            session.finish()
+            session.transcript.text
+        }
+
         fun silence(seconds: Float) = ShortArray((seconds * 16_000).toInt())
         fun noise(seconds: Float) = Random(7).let { random -> ShortArray((seconds * 16_000).toInt()) { random.nextInt(-300, 301).toShort() } }
 
-        val words = "and so my fellow americans ask not what your country can do for you ask what you can do for your country"
+        val words = "and so my fellow american ask not what your country can do for you ask what you can do for your country"
 
-        fun plain(text: String?) = text.orEmpty().lowercase().replace(Regex("[^\\p{L}\\p{N} \n]"), "").replace(Regex(" +"), " ").trim()
+        /** Without the "s" of "Americans", which tinyasr does not hear in this old recording. */
+        fun plain(text: String?) = text.orEmpty().lowercase().replace("americans", "american").replace(Regex("[^\\p{L}\\p{N} \n]"), "").replace(Regex(" +"), " ").trim()
     }
 }

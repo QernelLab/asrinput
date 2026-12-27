@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "offline-voice-input"
-include(":app", ":speechmodel")
+include(":app")

@@ -3,38 +3,33 @@ package dev.notune.transcribe.dictation
 /** Samples of a running recording, in memory only. Old parts can be dropped. */
 internal class Recording {
     private val chunks = ArrayDeque<ShortArray>()
-    private var first = 0L  // sample number at the start of the first chunk
+
+    /** The numbers of the first sample that is still here and of the one that comes next. */
+    var start = 0L
+        private set
     var end = 0L
         private set
 
-    @Synchronized
     fun add(samples: ShortArray) {
         chunks += samples
         end += samples.size
     }
 
-    @Synchronized
+    /** Whole chunks only, so a little more may stay. */
     fun dropBefore(sample: Long) {
-        while (chunks.isNotEmpty() && first + chunks.first().size <= sample) first += chunks.removeFirst().size
+        while (chunks.isNotEmpty() && start + chunks.first().size <= sample) start += chunks.removeFirst().size
     }
 
-    /** The samples of all [ranges], one after the other. */
-    @Synchronized
-    fun copy(ranges: List<LongRange>): ShortArray {
-        val out = ShortArray(ranges.sumOf { it.last - it.first + 1 }.toInt())
-        var written = 0
-        for (range in ranges) {
-            var chunkStart = first
-            for (chunk in chunks) {
-                val from = maxOf(range.first, chunkStart)
-                val to = minOf(range.last + 1, chunkStart + chunk.size)
-                if (from < to) {
-                    chunk.copyInto(out, written, (from - chunkStart).toInt(), (to - chunkStart).toInt())
-                    written += (to - from).toInt()
-                }
-                chunkStart += chunk.size
-                if (chunkStart > range.last) break
-            }
+    fun copy(from: Long, to: Long): ShortArray {
+        require(from in start..to && to <= end)
+        val out = ShortArray((to - from).toInt())
+        var at = start
+        for (chunk in chunks) {
+            if (at >= to) break
+            val first = maxOf(from, at)
+            val last = minOf(to, at + chunk.size)
+            if (first < last) chunk.copyInto(out, (first - from).toInt(), (first - at).toInt(), (last - at).toInt())
+            at += chunk.size
         }
         return out
     }

@@ -1,7 +1,7 @@
 package dev.notune.transcribe.models
 
 import android.content.Context
-import android.os.SystemClock
+import android.os.Debug
 import android.util.Log
 import dev.notune.transcribe.audio.AudioDecoder
 import dev.notune.transcribe.dictation.Dictation.Problem
@@ -20,7 +20,9 @@ class SpeedTest(private val context: Context, private val engine: Engine, privat
     sealed interface State {
         data object Idle : State
         data object Running : State
-        data class Done(val audioSeconds: Float, val seconds: Float, val text: String) : State
+
+        /** [details] is only for test versions of the app. */
+        data class Done(val audioSeconds: Float, val seconds: Float, val text: String, val details: String) : State
         data class Failed(val problem: Problem) : State
     }
 
@@ -70,14 +72,30 @@ class SpeedTest(private val context: Context, private val engine: Engine, privat
             }
         }
         // The first run also loads the model and fills the caches.
-        engine.transcribe(audio, Engine.Priority.SPEED_TEST)
-        var best = Long.MAX_VALUE
-        var text = ""
-        repeat(2) {
-            val start = SystemClock.elapsedRealtime()
-            text = engine.transcribe(audio, Engine.Priority.SPEED_TEST)
-            best = minOf(best, SystemClock.elapsedRealtime() - start)
+        run(audio)
+        val runs = List(2) { run(audio) }
+        val best = runs.minBy { it.seconds }
+        return best.copy(details = best.details + ", load %.2f s, %d threads, %d MB".format(engine.loadMillis / 1000f, engine.threads, Debug.getPss() / 1024))
+    }
+
+    /** As a dictation does it: a little at a time. */
+    private suspend fun run(audio: FloatArray): State.Done = engine.session(Engine.Priority.SPEED_TEST, "en").use { session ->
+        var slowest = 0L
+        for (at in audio.indices step STEP) {
+            val before = session.workMillis
+            session.push(audio.copyOfRange(at, minOf(at + STEP, audio.size)))
+            slowest = maxOf(slowest, session.workMillis - before)
         }
-        return State.Done(audio.size / 16_000f, best / 1000f, text)
+        val before = session.workMillis
+        session.finish()
+        val finish = (session.workMillis - before) / 1000f
+        State.Done(
+            audio.size.toFloat() / Engine.SAMPLE_RATE, session.workMillis / 1000f, session.transcript.text,
+            "slowest step %.2f s, finish %.2f s".format(slowest / 1000f, finish),
+        )
+    }
+
+    private companion object {
+        const val STEP = 1600  // a tenth of a second
     }
 }

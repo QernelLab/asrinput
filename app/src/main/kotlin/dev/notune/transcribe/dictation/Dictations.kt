@@ -5,7 +5,6 @@ import dev.notune.transcribe.audio.AudioFocus
 import dev.notune.transcribe.audio.AudioInput
 import dev.notune.transcribe.audio.Microphone
 import dev.notune.transcribe.engine.Engine
-import dev.notune.transcribe.engine.Vad
 import dev.notune.transcribe.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,17 +25,14 @@ class Dictations(
     var microphone: (Context) -> AudioInput = ::Microphone
 
     /** For the keyboard: the user decides when it ends. */
-    fun start(languageHint: String? = null): Dictation = start(
+    fun start(): Dictation = start(
         microphone(context),
-        Dictation.Options(
-            stopAfterSilence = if (settings.stopAfterPause.value) PAUSE_SECONDS else null,
-            languageHint = languageHint,
-        ),
+        Dictation.Options(stopAfterSilence = if (settings.stopAfterPause.value) PAUSE_SECONDS else null),
     )
 
     fun start(input: AudioInput, options: Dictation.Options): Dictation {
         recording?.stop()
-        val dictation = Dictation(engine, { Vad(context) }, input, options, scope)
+        val dictation = Dictation(engine, input, options, scope)
         recording = dictation
         if (settings.pauseOtherAudio.value) focus.take()
         dictation.start()

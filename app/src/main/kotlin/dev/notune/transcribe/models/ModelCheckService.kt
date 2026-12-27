@@ -14,9 +14,9 @@ import android.os.Message
 import android.os.Messenger
 import android.os.Process
 import android.util.Log
-import dev.notune.transcribe.engine.Cpu
 import dev.notune.transcribe.engine.ModelInfo
 import dev.notune.transcribe.engine.Native
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -25,14 +25,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * the app and the model in use are safe.
  */
 class ModelCheckService : Service() {
-    enum class Verdict { GOOD, NO_SPEECH_MODEL, DOES_NOT_LOAD, DOES_NOT_RUN }
+    enum class Verdict { GOOD, DOES_NOT_LOAD, DOES_NOT_RUN }
 
     private val thread = HandlerThread("model-check").apply { start() }
 
     override fun onBind(intent: Intent): IBinder = Messenger(
         Handler(thread.looper) { message ->
             val verdict = try {
-                check(message.data.getString(PATH)!!)
+                check(message.data.getString(PATH)!!, message.data.getString(VAD)!!)
             } catch (e: Throwable) {
                 Log.e(TAG, "model check", e)
                 Verdict.DOES_NOT_RUN
@@ -42,16 +42,17 @@ class ModelCheckService : Service() {
         },
     ).binder
 
-    private fun check(path: String): Verdict {
-        Cpu.prepare(this)
-        val status = IntArray(1)
-        val fields = Native.inspect(path, status) ?: return Verdict.DOES_NOT_LOAD
-        if (!ModelInfo.parse(fields).recognizesSpeech) return Verdict.NO_SPEECH_MODEL
-        val handle = Native.open(path, Cpu.threads, status)
-        if (handle == 0L) return Verdict.DOES_NOT_LOAD
-        val language = ModelInfo.parse(Native.describe(handle)).run { if (detectsLanguage) null else languages.firstOrNull() }
-        Native.run(handle, 1, FloatArray(2 * 16_000), 2 * 16_000, language, null, status)
-        return if (status[0] == Native.OK) Verdict.GOOD else Verdict.DOES_NOT_RUN
+    private fun check(path: String, vad: String): Verdict {
+        val model = try {
+            Native.open(path, vad, 1)
+        } catch (e: IOException) {
+            Log.e(TAG, "model check: ${e.message}")
+            return Verdict.DOES_NOT_LOAD
+        }
+        val language = ModelInfo.parse(Native.languages(model)).languages.firstOrNull() ?: return Verdict.DOES_NOT_RUN
+        val session = Native.begin(model, language.toByteArray())
+        val works = Native.push(session, FloatArray(2 * 16_000)) != null && Native.finish(session) != null
+        return if (works) Verdict.GOOD else Verdict.DOES_NOT_RUN
     }
 
     /** Nobody needs this process any more. Its memory is worth more elsewhere. */
@@ -60,10 +61,11 @@ class ModelCheckService : Service() {
     companion object {
         private const val TAG = "OfflineVoice"
         private const val PATH = "path"
+        private const val VAD = "vad"
         private const val VERDICT = "verdict"
         private const val TIMEOUT_MILLIS = 180_000L
 
-        suspend fun check(context: Context, path: String): Verdict {
+        suspend fun check(context: Context, path: String, vad: String): Verdict {
             val answer = CompletableDeferred<Verdict>()
             val inbox = Messenger(
                 Handler(Looper.getMainLooper()) { message ->
@@ -75,7 +77,7 @@ class ModelCheckService : Service() {
                 override fun onServiceConnected(name: ComponentName, binder: IBinder) {
                     val question = Message.obtain().apply {
                         replyTo = inbox
-                        data = Bundle().apply { putString(PATH, path) }
+                        data = Bundle().apply { putString(PATH, path); putString(VAD, vad) }
                     }
                     runCatching { Messenger(binder).send(question) }.onFailure { answer.complete(Verdict.DOES_NOT_RUN) }
                 }

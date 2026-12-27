@@ -43,7 +43,6 @@ fun HelpScreen(activity: MainActivity) = ScrollScreen(stringResource(R.string.he
         SectionTitle(stringResource(R.string.help_questions))
         Topic(R.string.help_kept_title, R.string.help_kept)
         Topic(R.string.help_wrong_language_title, R.string.help_wrong_language)
-        Topic(R.string.help_slow_title, R.string.help_slow)
     }
 }
 
@@ -57,8 +56,7 @@ private fun Topic(@StringRes title: Int, @StringRes text: Int) =
 private class Work(val name: String, val by: String, val license: String, val url: String)
 
 private val works = listOf(
-    Work("transcribe.cpp, ggml", "transcribe.cpp authors, ggml authors", "MIT", "https://github.com/handy-computer/transcribe.cpp"),
-    Work("Parakeet Ultra", "Moondream, NVIDIA", "CC-BY-4.0", "https://huggingface.co/moondream/parakeet-ultra"),
+    Work("tinyasr", "dkaraush", "GPL-3.0-or-later", "https://github.com/dkaraush/tinyasr"),
     Work("Silero VAD", "Silero Team", "MIT", "https://github.com/snakers4/silero-vad"),
     Work("AndroidX, Jetpack Compose", "The Android Open Source Project", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),
     Work("Kotlin, kotlinx.coroutines", "JetBrains", "Apache-2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
@@ -74,9 +72,7 @@ fun AboutScreen(activity: MainActivity) = ScrollScreen(stringResource(R.string.a
     SectionCard {
         SectionTitle(stringResource(R.string.licenses))
         for (work in works) {
-            // The bundled Parakeet file differs from the published one; its license wants that said.
-            val note = if (work.license == "CC-BY-4.0") if (BuildConfig.INCLUDES_MODEL) "\n" + stringResource(R.string.model_changed) else "" else ""
-            ListRow(work.name, supporting = work.by + " · " + work.license + note, onClick = { activity.openInBrowser(work.url) })
+            ListRow(work.name, supporting = work.by + " · " + work.license, onClick = { activity.openInBrowser(work.url) })
         }
         ListRow(stringResource(R.string.license_texts), icon = R.drawable.ic_info, onClick = { activity.open(MainActivity.SCREEN_LICENSES) })
     }

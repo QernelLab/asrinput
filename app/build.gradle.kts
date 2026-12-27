@@ -6,7 +6,6 @@ plugins {
 }
 
 fun property(name: String) = providers.gradleProperty(name).get()
-val modelAssets = rootProject.file("speechmodel/src/main/assets")
 
 android {
     namespace = "dev.notune.transcribe"
@@ -27,8 +26,8 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DANDROID_STL=c++_shared")
-                targets += "offlinevoice"
+                arguments += listOf("-DANDROID_STL=c++_static")
+                targets += "asrinput"
             }
         }
     }
@@ -40,32 +39,12 @@ android {
         }
     }
 
-    flavorDimensions += "edition"
-    productFlavors {
-        // Google Play: the model is an asset pack next to the app.
-        create("play") {
-            dimension = "edition"
-            buildConfigField("boolean", "INCLUDES_MODEL", "true")
-        }
-        // One APK with everything, for GitHub releases.
-        create("complete") {
-            dimension = "edition"
-            buildConfigField("boolean", "INCLUDES_MODEL", "true")
-        }
-        // No model: the user downloads one in the browser and imports it.
-        create("fdroid") {
-            dimension = "edition"
-            buildConfigField("boolean", "INCLUDES_MODEL", "false")
-        }
-    }
-    assetPacks += ":speechmodel"
     // Google Play would leave out all languages that the phone does not use, but Android lets
     // people choose another one for this app, and the app cannot load it later.
     bundle.language.enableSplit = false
-    sourceSets.getByName("complete").assets.srcDir(modelAssets)
 
     androidResources {
-        noCompress += "gguf"
+        noCompress += "tzgz"
         generateLocaleConfig = true
     }
 
@@ -124,14 +103,14 @@ kotlin {
     }
 }
 
-// A Complete build without its model would only fail on the phone.
+// A build without its model would only fail on the phone.
 val checkModel = tasks.register("checkModel") {
-    val model = modelAssets.resolve("model/included.gguf")
+    val models = listOf("included.tzgz", "vad.tzgz").map { file("src/main/assets/model/$it") }
     doLast {
-        check(model.isFile) { "The speech model is missing. Run tools/fetch_model.sh first." }
+        check(models.all { it.isFile }) { "The speech model is missing. Run tools/fetch_model.sh first." }
     }
 }
-tasks.matching { it.name.matches(Regex("(merge|package)(Play|Complete).*Assets")) }.configureEach { dependsOn(checkModel) }
+tasks.matching { it.name.matches(Regex("(merge|package).*Assets")) }.configureEach { dependsOn(checkModel) }
 
 dependencies {
     implementation(platform(libs.compose.bom))
@@ -146,6 +125,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.json)  // Android has it built in, the tests on the computer do not
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.test.ext)

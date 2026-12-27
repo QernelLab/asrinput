@@ -1,6 +1,7 @@
 package dev.notune.transcribe.engine
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import dev.notune.transcribe.models.InstalledModel
 import dev.notune.transcribe.models.ModelStore
@@ -8,10 +9,8 @@ import dev.notune.transcribe.settings.Settings
 import java.io.Closeable
 import java.util.Locale
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,28 +36,32 @@ class Engine(
     private val settings: Settings,
     private val scope: CoroutineScope,
 ) {
-    enum class Priority { DICTATION, SUBTITLES, SPEED_TEST, FILE }
+    enum class Priority { DICTATION, SPEED_TEST }
 
     private class Loaded(val model: InstalledModel, val handle: Long, val info: ModelInfo)
 
-    private object Preempted
-
-    // Native calls all happen on this thread. Building a compute graph needs a deep stack.
+    // Native calls all happen on this thread, which stays on the fastest cores.
     private val executor = Executors.newSingleThreadExecutor { Thread(null, it, "speech-engine", 8L shl 20) }
-    private val thread = executor.asCoroutineDispatcher()
     private val gate = PriorityGate()
-    private val numbers = AtomicLong()
 
-    // Written on the engine thread. The lock keeps a cancel from reaching a closed model.
-    private val loadedLock = Any()
+    // Only the engine thread uses these.
     private var loaded: Loaded? = null
-    private var unloadJob: Job? = null
+    private var sessions = 0
+    private val fastCores by lazy { Native.pinToFastCores() }
+
+    @Volatile private var unloadJob: Job? = null
 
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading
 
     private val _problem = MutableStateFlow<ModelProblem?>(null)
     val problem: StateFlow<ModelProblem?> = _problem
+
+    /** How long loading the model took last time, and how many cores it uses. For the speed test. */
+    @Volatile var loadMillis = 0L
+        private set
+    @Volatile var threads = 0
+        private set
 
     fun dismissProblem() {
         _problem.value = null
@@ -69,10 +72,10 @@ class Engine(
     }
 
     /** Load the model ahead of its first use. */
-    fun warmUp(priority: Priority = Priority.DICTATION) {
+    fun warmUp() {
         scope.launch {
             try {
-                gate.run(priority.ordinal, {}) { onEngineThread(cancel = {}) { ensureLoaded() } }
+                gate.run(Priority.DICTATION.ordinal, {}) { onEngineThread { ensureLoaded() } }
             } catch (e: EngineException) {
                 Log.w(TAG, "warm-up: ${e.message}")  // the run that follows reports it
             }
@@ -83,59 +86,61 @@ class Engine(
     fun hold(priority: Priority): Closeable = gate.hold(priority.ordinal)
 
     /**
-     * Turn up to half a minute of 16 kHz audio into text.
+     * Turns 16 kHz sound into text while it arrives. Give it small amounts, so that others get their turn.
      *
-     * [languageHint] is the language the asking app expects, if it said so.
+     * [language] replaces the choice of the user, if the model knows it.
      */
-    suspend fun transcribe(pcm: FloatArray, priority: Priority, languageHint: String? = null): String {
-        val audio = if (pcm.size < SAMPLE_RATE) pcm.copyOf(SAMPLE_RATE) else pcm
-        val status = IntArray(1)
-        val text = turn(priority) { number ->
+    inner class Session internal constructor(private val priority: Priority, private val language: String?) : Closeable {
+        val transcript = Transcript()
+
+        /** How long the recognition worked so far, without waiting for others. */
+        @Volatile var workMillis = 0L
+            private set
+
+        private var handle = 0L  // only the engine thread uses it
+
+        suspend fun push(pcm: FloatArray) = step { Native.push(handle, pcm) }
+
+        /** Recognizes what is left. After this only [close] is allowed. */
+        suspend fun finish() {
+            step { Native.finish(handle) }
+            transcript.end()
+        }
+
+        private suspend fun step(work: () -> ByteArray?) {
+            val events = gate.run(priority.ordinal, {}) {
+                onEngineThread {
+                    if (handle == 0L) begin()
+                    val start = SystemClock.elapsedRealtime()
+                    val result = work()
+                    workMillis += SystemClock.elapsedRealtime() - start
+                    result ?: throw EngineException(EngineException.Reason.FAILED, "The recognition stopped")
+                }
+            }
+            transcript.add(events.toString(Charsets.UTF_8))
+        }
+
+        private fun begin() {
             val model = ensureLoaded()
-            val language = LanguageChoice.resolve(model.info, settings.language.value, listOfNotNull(languageHint) + phoneLanguages())
-            // Far more time than any phone needs, so nothing waits forever.
-            val watchdog = scope.launch {
-                delay((20 + 10 * audio.size / SAMPLE_RATE) * 1000L)
-                cancelRun(number)
-            }
-            try {
-                Native.run(model.handle, number, audio, audio.size, language, null, status)
-                    .toString(Charsets.UTF_8).trim()
-            } finally {
-                watchdog.cancel()
-            }
+            val code = language?.let { LanguageChoice.find(model.info, it) }
+                ?: LanguageChoice.resolve(model.info, settings.language.value, phoneLanguages())
+            handle = Native.begin(model.handle, code.toByteArray())
+            sessions++
         }
-        return when (status[0]) {
-            Native.OK -> text
-            // The model lost the thread. Shorter pieces get it back on track.
-            Native.TRUNCATED, Native.REPETITION -> {
-                if (audio.size < 4 * SAMPLE_RATE) return text
-                val cut = quietestPoint(audio)
-                val first = transcribe(audio.copyOfRange(0, cut), priority, languageHint)
-                TextJoiner.join(listOf(first, transcribe(audio.copyOfRange(cut, audio.size), priority, languageHint)))
+
+        override fun close() = executor.execute {
+            if (handle != 0L) {
+                Native.end(handle)
+                handle = 0
+                sessions--
             }
-            else -> throw EngineException(EngineException.Reason.FAILED, Native.statusText(status[0]))
+            scheduleUnload()
         }
     }
 
-    /** Wait for our turn, run [work], and start over when something more urgent interrupted it. */
-    private suspend fun <T : Any> turn(priority: Priority, work: (number: Long) -> T): T {
-        while (true) {
-            val number = numbers.incrementAndGet()
-            val stop = { cancelRun(number) }
-            var preempted = false
-            val result: Any = gate.run(priority.ordinal, { preempted = true; stop() }) {
-                onEngineThread(stop) { if (preempted) Preempted else work(number) }
-            }
-            if (!preempted) {
-                @Suppress("UNCHECKED_CAST")
-                return result as T
-            }
-        }
-    }
+    fun session(priority: Priority, language: String? = null) = Session(priority, language)
 
-    private suspend fun <T> onEngineThread(cancel: () -> Unit, work: () -> T): T = suspendCancellableCoroutine { continuation ->
-        continuation.invokeOnCancellation { cancel() }
+    private suspend fun <T> onEngineThread(work: () -> T): T = suspendCancellableCoroutine { continuation ->
         executor.execute {
             if (!continuation.isActive) return@execute
             try {
@@ -148,8 +153,15 @@ class Engine(
         }
     }
 
-    private fun cancelRun(number: Long) {
-        synchronized(loadedLock) { loaded?.let { Native.cancel(it.handle, number) } }
+    /** Drop the model when nothing uses it right now. Loading it again is quick. */
+    fun releaseMemory() = executor.execute { if (sessions == 0) unload() }
+
+    private fun scheduleUnload() {
+        unloadJob?.cancel()
+        unloadJob = scope.launch {
+            delay(IDLE_MILLIS)
+            releaseMemory()
+        }
     }
 
     // ---- Everything below runs on the engine thread. ----
@@ -164,7 +176,7 @@ class Engine(
         load(wanted)?.let { return it }
 
         val included = models.included
-        if (included == null || included.id == wanted.id) {
+        if (included.id == wanted.id) {
             throw EngineException(EngineException.Reason.MODEL_DOES_NOT_LOAD, "${wanted.title} does not load")
         }
         report(ModelProblem(wanted.title))
@@ -176,90 +188,27 @@ class Engine(
     private fun load(model: InstalledModel): Loaded? {
         _loading.value = true
         try {
-            Cpu.prepare(context)
-            val status = IntArray(1)
+            val file = model.file ?: Unpacked.file(context, Unpacked.MODEL)
+            val vad = Unpacked.file(context, Unpacked.VAD)
+            threads = fastCores.coerceAtLeast(1)
+            val start = SystemClock.elapsedRealtime()
             // Should the process die in here, the next start knows which model to avoid.
-            val handle = models.guardLoading(model) {
-                if (model.file == null) {
-                    EmbeddedFile.open(context, ModelStore.INCLUDED_ASSET).use { Native.open(it.path, Cpu.threads, status) }
-                } else {
-                    Native.open(model.file.path, Cpu.threads, status)
-                }
-            }
-            if (handle == 0L) {
-                Log.e(TAG, "${model.title}: ${Native.statusText(status[0])}")
-                return null
-            }
-            val result = Loaded(model, handle, ModelInfo.parse(Native.describe(handle)))
-            synchronized(loadedLock) { loaded = result }
-            return result
+            val handle = models.guardLoading(model) { Native.open(file.path, vad.path, threads) }
+            loadMillis = SystemClock.elapsedRealtime() - start
+            Log.i(TAG, "model loaded in $loadMillis ms, $threads threads, $fastCores fast cores")
+            return Loaded(model, handle, ModelInfo.parse(Native.languages(handle))).also { loaded = it }
+        } catch (e: Exception) {
+            Log.e(TAG, "${model.title}: ${e.message}")
+            return null
         } finally {
             _loading.value = false
         }
     }
 
     private fun unload() {
-        val old = synchronized(loadedLock) { loaded.also { loaded = null } } ?: return
-        Native.close(old.handle)
-        generation++
+        loaded?.let { Native.close(it.handle) }
+        loaded = null
     }
-
-    private fun scheduleUnload() {
-        unloadJob?.cancel()
-        unloadJob = scope.launch {
-            delay(IDLE_MILLIS)
-            releaseMemory()
-        }
-    }
-
-    /** Drop the model when nothing uses it right now. Loading it again is quick. */
-    fun releaseMemory() {
-        executor.execute { if (!streaming) unload() }
-    }
-
-    // ---- Live recognition for models that can do it ----
-
-    private var generation = 0
-    private var streaming = false
-
-    /** Recognizes speech while it is spoken. Any call may throw [Lost]; then open a new one. */
-    inner class LiveStream internal constructor(private val openedIn: Int) {
-        /** Feeds audio and returns everything that is final so far. */
-        suspend fun feed(pcm: FloatArray): String = step { handle, number -> Native.streamFeed(handle, number, pcm, pcm.size) }
-
-        suspend fun finish(): String = step(Native::streamFinish)
-
-        private suspend fun step(work: (Long, Long) -> Int): String = turn(Priority.SUBTITLES) { number ->
-            val model = loaded
-            if (model == null || generation != openedIn || models.selected()?.id != model.model.id) throw Lost()
-            if (work(model.handle, number) != Native.OK) throw Lost()
-            Native.streamText(model.handle).toString(Charsets.UTF_8)
-        }
-    }
-
-    class Lost : Exception()
-
-    /** Null when the selected model has no live mode. */
-    suspend fun openStream(): LiveStream? {
-        val opened = turn(Priority.SUBTITLES) { number ->
-            val model = ensureLoaded()
-            val language = LanguageChoice.resolve(model.info, settings.language.value, phoneLanguages())
-            streaming = model.info.streams && Native.streamBegin(model.handle, number, language) == Native.OK
-            if (streaming) generation else -1
-        }
-        return if (opened >= 0) LiveStream(opened) else null
-    }
-
-    fun closeStream() {
-        executor.execute {
-            if (streaming) loaded?.let { Native.streamClose(it.handle) }
-            streaming = false
-            scheduleUnload()
-        }
-    }
-
-    /** The model in use, loading it first if needed. */
-    suspend fun info(): ModelInfo = turn(Priority.SPEED_TEST) { ensureLoaded().info }
 
     companion object {
         const val SAMPLE_RATE = 16_000
@@ -269,24 +218,6 @@ class Engine(
         private fun phoneLanguages(): List<String> {
             val locales = android.content.res.Resources.getSystem().configuration.locales
             return (0 until locales.size()).map { locales[it].toLanguageTag() }.ifEmpty { listOf(Locale.getDefault().toLanguageTag()) }
-        }
-
-        /** Where to cut [audio] near its middle without hitting a word. */
-        internal fun quietestPoint(audio: FloatArray): Int {
-            val window = SAMPLE_RATE / 20
-            var best = audio.size / 2
-            var least = Double.MAX_VALUE
-            var at = audio.size / 4
-            while (at + window < audio.size * 3 / 4) {
-                var sum = 0.0
-                for (i in at until at + window) sum += audio[i] * audio[i]
-                if (sum < least) {
-                    least = sum
-                    best = at + window / 2
-                }
-                at += window / 2
-            }
-            return best
         }
     }
 }

@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -46,19 +45,17 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.notune.transcribe.BuildConfig
 import dev.notune.transcribe.R
 import dev.notune.transcribe.app
 import dev.notune.transcribe.engine.LanguageChoice
+import dev.notune.transcribe.engine.LanguageNames
 import dev.notune.transcribe.engine.ModelInfo
 import dev.notune.transcribe.models.Catalog
-import dev.notune.transcribe.models.CatalogModel
 import dev.notune.transcribe.models.InstalledModel
 import dev.notune.transcribe.models.ModelImport
-import dev.notune.transcribe.models.ModelStore
 import dev.notune.transcribe.models.SpeedTest
 import java.util.Locale
-
-private const val COLLECTION = "https://huggingface.co/handy-computer/collections"
 
 @Composable
 fun ModelsScreen(activity: MainActivity) {
@@ -85,23 +82,8 @@ fun ModelsScreen(activity: MainActivity) {
     DisposableEffect(Unit) { onDispose { if (!activity.isChangingConfigurations) app.modelImport.dismiss() } }
 
     ScrollScreen(stringResource(R.string.model), activity::back) {
-        if (models.isEmpty()) {
-            SectionCard(color = MaterialTheme.colorScheme.primaryContainer) {
-                Column(Modifier.padding(20.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.first_model_title), style = MaterialTheme.typography.titleLarge)
-                    for (step in listOf(R.string.first_model_1, R.string.first_model_2, R.string.first_model_3)) {
-                        Text(stringResource(step), style = MaterialTheme.typography.bodyLarge)
-                    }
-                    IconTextButton(
-                        stringResource(R.string.download_named, Catalog.models[0].title), R.drawable.ic_open_in_new,
-                        { activity.openInBrowser(Catalog.models[0].url) },
-                    )
-                }
-            }
-        }
-
         SectionCard {
-            if (models.isNotEmpty()) SectionTitle(stringResource(R.string.models_installed))
+            SectionTitle(stringResource(R.string.models_installed))
             Column(Modifier.selectableGroup()) {
                 for (model in models) {
                     ModelRow(model, model == selected, onSelect = {
@@ -136,20 +118,18 @@ fun ModelsScreen(activity: MainActivity) {
         }
 
         SectionCard {
-            SectionTitle(stringResource(R.string.models_recommended))
+            SectionTitle(stringResource(R.string.models_more))
             Text(
                 stringResource(R.string.models_recommended_text),
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            for (model in Catalog.models) {
-                val present = models.any { it.id == model.fileName || (it.id == ModelStore.INCLUDED_ID && it.title == model.title) }
-                CatalogRow(model, present) { activity.openInBrowser(model.url) }
+            val locale = currentLocale()
+            val catalog = remember(locale) {
+                val collator = java.text.Collator.getInstance(locale)
+                Catalog.models.filter { it != Catalog.included }.map { it.title(locale) to it }.sortedWith { a, b -> collator.compare(a.first, b.first) }
             }
-            ListRow(
-                stringResource(R.string.models_more), icon = R.drawable.ic_open_in_new,
-                supporting = stringResource(R.string.models_more_text), onClick = { activity.openInBrowser(COLLECTION) },
-            )
+            for ((title, model) in catalog) CatalogRow(title, model.size, models.any { it.id == model.id }) { activity.openInBrowser(model.url) }
         }
     }
 
@@ -229,7 +209,6 @@ private fun ImportRow(import: ModelImport, state: ModelImport.State, onPick: () 
                         ModelImport.Problem.NO_SPACE -> R.string.import_no_space
                         ModelImport.Problem.NOT_A_MODEL -> R.string.import_not_a_model
                         ModelImport.Problem.INCOMPLETE -> R.string.import_incomplete
-                        ModelImport.Problem.NO_SPEECH_MODEL -> R.string.import_no_speech_model
                         ModelImport.Problem.DOES_NOT_RUN -> R.string.import_does_not_run
                     },
                 ),
@@ -271,7 +250,8 @@ private fun SpeedCard(test: SpeedTest) {
                 is SpeedTest.State.Done -> {
                     val factor = now.audioSeconds / now.seconds.coerceAtLeast(0.01f)
                     stringResource(R.string.speed_test_result, now.audioSeconds, now.seconds, factor) + "\n" +
-                        stringResource(if (factor >= 5) R.string.speed_fast else if (factor >= 1.5f) R.string.speed_fine else R.string.speed_slow)
+                        stringResource(if (factor >= 5) R.string.speed_fast else if (factor >= 1.5f) R.string.speed_fine else R.string.speed_slow) +
+                        if (BuildConfig.DEBUG) "\n${now.details}\n“${now.text}”" else ""
                 }
             },
             onClick = if (now == SpeedTest.State.Running) null else test::start,
@@ -281,47 +261,27 @@ private fun SpeedCard(test: SpeedTest) {
 }
 
 @Composable
-private fun CatalogRow(model: CatalogModel, present: Boolean, onDownload: () -> Unit) {
-    val languages = if (model.languages.size == 1) {
-        languageName(model.languages[0])
-    } else {
-        pluralStringResource(R.plurals.languages, model.languages.size, model.languages.size)
-    }
-    var open by rememberSaveable(model.fileName) { mutableStateOf(false) }
-    Column {
-        ListRow(
-            model.title,
-            supporting = stringResource(model.strength) + "\n" + size(model.size) + " · " + languages,
-            onClick = { open = !open },
-            trailing = {
-                if (present) {
-                    AppIcon(R.drawable.ic_check, description = stringResource(R.string.model_present), tint = MaterialTheme.colorScheme.primary)
-                } else {
-                    IconButton(onDownload) {
-                        AppIcon(R.drawable.ic_download, description = stringResource(R.string.download_named, model.title), tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            },
-        )
-        if (open) {
-            val names = model.languages.map { languageName(it) }
-            Text(
-                names.joinToString(", ") + "\n" + stringResource(R.string.model_license, model.license),
-                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+private fun CatalogRow(title: String, bytes: Long, present: Boolean, onDownload: () -> Unit) = ListRow(
+    title,
+    supporting = size(bytes),
+    onClick = if (present) null else onDownload,
+    trailing = {
+        if (present) {
+            AppIcon(R.drawable.ic_check, description = stringResource(R.string.model_present), tint = MaterialTheme.colorScheme.primary)
+        } else {
+            AppIcon(R.drawable.ic_download, description = stringResource(R.string.download_named, title), tint = MaterialTheme.colorScheme.primary)
         }
-    }
-}
+    },
+)
 
 @Composable
 private fun LanguageDialog(info: ModelInfo, current: String, onChoose: (String) -> Unit, onDismiss: () -> Unit) {
     val locale = currentLocale()
     val automatic = stringResource(R.string.language_automatic)
-    val automaticText = stringResource(if (info.detectsLanguage) R.string.language_automatic_text else R.string.language_automatic_phone)
+    val automaticText = stringResource(R.string.language_automatic_phone)
     val codes = remember(info, locale) {
         val collator = java.text.Collator.getInstance(locale)
-        info.languages.sortedWith { a, b -> collator.compare(languageName(a, locale), languageName(b, locale)) }
+        info.languages.sortedWith { a, b -> collator.compare(LanguageNames.of(a, locale), LanguageNames.of(b, locale)) }
     }
     val chosen = if (current == LanguageChoice.AUTOMATIC) null else LanguageChoice.find(info, current)
     AlertDialog(
@@ -330,7 +290,7 @@ private fun LanguageDialog(info: ModelInfo, current: String, onChoose: (String) 
         text = {
             LazyColumn(Modifier.selectableGroup()) {
                 item { Choice(automatic, automaticText, chosen == null) { onChoose(LanguageChoice.AUTOMATIC) } }
-                items(codes) { code -> Choice(languageName(code, locale), null, chosen == code) { onChoose(code) } }
+                items(codes) { code -> Choice(LanguageNames.of(code, locale), null, chosen == code) { onChoose(code) } }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.close)) } },
@@ -353,10 +313,4 @@ internal fun Choice(text: String, supporting: String?, selected: Boolean, onClic
 internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
 
 @Composable
-internal fun languageName(code: String): String = languageName(code, currentLocale())
-
-/** The name of a language in the language of the app, with a capital letter as in any list. */
-internal fun languageName(code: String, locale: Locale): String {
-    val name = Locale.forLanguageTag(if (code == "jw") "jv" else code).getDisplayName(locale)
-    return name.ifEmpty { code }.replaceFirstChar { it.titlecase(locale) }
-}
+internal fun languageName(code: String): String = LanguageNames.of(code, currentLocale())

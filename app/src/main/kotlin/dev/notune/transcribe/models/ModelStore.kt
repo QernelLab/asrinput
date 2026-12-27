@@ -2,12 +2,10 @@ package dev.notune.transcribe.models
 
 import android.content.Context
 import androidx.core.content.edit
-import dev.notune.transcribe.BuildConfig
 import dev.notune.transcribe.R
-import dev.notune.transcribe.engine.Cpu
-import dev.notune.transcribe.engine.EmbeddedFile
 import dev.notune.transcribe.engine.ModelInfo
 import dev.notune.transcribe.engine.Native
+import dev.notune.transcribe.engine.Unpacked
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,8 +20,7 @@ class ModelStore(private val context: Context) {
     private val folder = File(context.noBackupFilesDir, "models").apply { mkdirs() }
     private val prefs = context.getSharedPreferences("models", Context.MODE_PRIVATE)
 
-    val included: InstalledModel? =
-        if (BuildConfig.INCLUDES_MODEL) InstalledModel(INCLUDED_ID, INCLUDED_TITLE, null, includedSize(), 0) else null
+    val included = InstalledModel(INCLUDED_ID, Catalog.included.title(locale()), null, Catalog.included.size, 0)
 
     private val _models = MutableStateFlow(list())
     val models: StateFlow<List<InstalledModel>> = _models
@@ -72,22 +69,19 @@ class ModelStore(private val context: Context) {
         val imported = folder.listFiles { file -> file.name.endsWith(SUFFIX) }.orEmpty()
             .map { InstalledModel(it.name, titleOf(it.name), it, it.length(), it.lastModified()) }
             .sortedBy { it.title.lowercase() }
-        return listOfNotNull(included) + imported
+        return listOf(included) + imported
     }
 
-    private fun includedSize(): Long =
-        runCatching { context.assets.openFd(INCLUDED_ASSET).use { it.length } }.getOrDefault(0)
+    private fun locale() = context.resources.configuration.locales[0]
 
-    /** Languages and abilities of a model, read from its header. */
+    /** The languages of a model. One that the app does not know is loaded for a moment. */
     suspend fun info(model: InstalledModel): ModelInfo? = withContext(Dispatchers.IO) {
+        if (model.file == null) return@withContext ModelInfo(Catalog.included.languages)
         infoCache[model.id to model.version] ?: runCatching {
-            Cpu.prepare(context)
-            val fields = if (model.file == null) {
-                EmbeddedFile.open(context, INCLUDED_ASSET).use { Native.inspect(it.path, IntArray(1)) }
-            } else {
-                Native.inspect(model.file.path, IntArray(1))
-            }
-            fields?.let(ModelInfo::parse)?.also { infoCache[model.id to model.version] = it }
+            val handle = Native.open(model.file.path, Unpacked.file(context, Unpacked.VAD).path, 1)
+            val info = ModelInfo.parse(Native.languages(handle))
+            Native.close(handle)
+            info.also { infoCache[model.id to model.version] = it }
         }.getOrNull()
     }
 
@@ -127,22 +121,19 @@ class ModelStore(private val context: Context) {
         folder.listFiles { file -> file.name.endsWith(".part") }?.forEach(File::delete)
     }
 
-    /** The file name, tidied up: "whisper-small-Q8_0.gguf" is "whisper-small". */
-    fun titleOf(fileName: String): String {
-        val name = fileName.removeSuffix(SUFFIX)
-        return Catalog.byFileName(fileName)?.title ?: name.ifEmpty { context.getString(R.string.model_unnamed) }
-    }
+    /** The languages of a model of tinyasr, else the name of its file. */
+    fun titleOf(id: String): String =
+        Catalog.find(id)?.title(locale()) ?: id.removeSuffix(SUFFIX).ifEmpty { context.getString(R.string.model_unnamed) }
 
     companion object {
         const val INCLUDED_ID = "included"
-        const val INCLUDED_ASSET = "model/included.gguf"
-        const val INCLUDED_TITLE = "Parakeet Ultra"
-        private const val SUFFIX = ".gguf"
+        private const val SUFFIX = ".tzf"
         private const val SELECTED = "selected"
         private const val LOADING = "loading"
         private const val DEATHS = "deaths"
 
+        /** "en-fa.tzf.gz" and what browsers make of a second download, like "en-fa.tzf (1).gz", are all "en-fa.tzf". */
         fun idFor(fileName: String): String =
-            fileName.substringAfterLast('/').removeSuffix(SUFFIX).replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").take(100).trim() + SUFFIX
+            fileName.substringAfterLast('/').replace(Regex("""(\s*\(\d+\)|\.gz|\.tzf)+$""", RegexOption.IGNORE_CASE), "").replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").take(100).trim() + SUFFIX
     }
 }

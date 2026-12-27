@@ -1,11 +1,16 @@
 package dev.notune.transcribe
 
 import dev.notune.transcribe.audio.Resampler
-import dev.notune.transcribe.engine.Cpu
+import dev.notune.transcribe.dictation.Recording
 import dev.notune.transcribe.engine.LanguageChoice
+import dev.notune.transcribe.engine.LanguageNames
 import dev.notune.transcribe.engine.Leveler
 import dev.notune.transcribe.engine.ModelInfo
 import dev.notune.transcribe.engine.PriorityGate
+import dev.notune.transcribe.engine.Transcript
+import dev.notune.transcribe.models.Catalog
+import dev.notune.transcribe.models.ModelStore
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.abs
@@ -18,7 +23,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -84,30 +88,65 @@ class EngineLogicTest {
         assertEquals(5, gate.run(3, {}) { 5 })
     }
 
-    private fun model(languages: String, detects: Boolean) =
-        ModelInfo("x", "x", languages.split(',').filter { it.isNotEmpty() }, true, detects, translates = false, streams = false)
-
     @Test fun languageFollowsTheUserThenTheHints() {
-        val canary = model("en,de,es,fr", detects = false)
-        assertEquals("de", LanguageChoice.resolve(canary, "de", listOf("fr-FR")))
-        assertEquals("fr", LanguageChoice.resolve(canary, "auto", listOf("it-IT", "fr-FR")))
-        assertEquals("en", LanguageChoice.resolve(canary, "auto", listOf("it-IT")))
-        assertEquals("en", LanguageChoice.resolve(canary, "ru", emptyList()))
-        val parakeet = model("en,de", detects = true)
-        assertNull(LanguageChoice.resolve(parakeet, "auto", listOf("de")))
-        assertNull(LanguageChoice.resolve(parakeet, "ja", listOf("de")))
-        assertEquals("de-DE", LanguageChoice.resolve(model("en-US,de-DE", true), "de", emptyList()))
-        assertNull(LanguageChoice.resolve(model("en", false), "auto", listOf("de")))
-        assertNull(LanguageChoice.resolve(model("", false), "auto", listOf("de")))
+        val model = ModelInfo(listOf("en", "ru", "uk"))
+        assertEquals("uk", LanguageChoice.resolve(model, "uk", listOf("ru-RU")))
+        assertEquals("ru", LanguageChoice.resolve(model, "auto", listOf("it-IT", "ru-RU")))
+        assertEquals("en", LanguageChoice.resolve(model, "auto", listOf("it-IT")))
+        assertEquals("a setting for another model", "ru", LanguageChoice.resolve(model, "de", listOf("ru")))
+        assertEquals("without English", "fr", LanguageChoice.resolve(ModelInfo(listOf("fr", "de")), "auto", listOf("it")))
+        assertEquals("ar-EG", LanguageChoice.find(ModelInfo(listOf("ar", "ar-EG")), "ar-EG"))
+        assertEquals("no-Bokmål", LanguageChoice.find(ModelInfo(listOf("sv", "no-Bokmål", "no-Nynorsk")), "nb-NO"))
     }
 
-    @Test fun usesTheFastCores() {
-        assertEquals(4, Cpu.fastCores(listOf(1800, 1800, 1800, 1800, 2400, 2400, 2400, 2400)))
-        assertEquals(5, Cpu.fastCores(listOf(1700, 1700, 1700, 1700, 2300, 2300, 2300, 2300, 2900)))
-        assertEquals(2, Cpu.fastCores(listOf(1800, 1800, 1800, 1800, 1800, 1800, 2200, 2200)))
-        assertEquals(4, Cpu.fastCores(List(8) { 2000 }))
-        assertEquals(2, Cpu.fastCores(List(2) { 0 }))
-        assertEquals(4, Cpu.fastCores(listOf(1800, 1800, 1800, 1800, 1800, 1800, 1800, 3000)))
+    @Test fun languagesHaveNames() {
+        val names = Catalog.models.flatMap { it.languages }.associateWith { LanguageNames.of(it, Locale.ENGLISH) }
+        assertEquals("English", names["en"])
+        assertEquals("Arabic (Levantine)", names["ar-Levantine"])
+        assertEquals("Arabic (Egypt)", names["ar-EG"])
+        for ((code, name) in names) assertTrue("$code is $name", name.length > 2 && !name.equals(code, ignoreCase = true))
+        for (model in Catalog.models) {
+            val shown = model.languages.map(names::get)
+            assertEquals("two languages look the same: $shown", shown.size, shown.toSet().size)
+        }
+        assertEquals("English, Russian, Ukrainian", Catalog.included.title(Locale.ENGLISH))
+        assertEquals("every model has its own title", Catalog.models.size, Catalog.models.map { it.title(Locale.ENGLISH) }.toSet().size)
+    }
+
+    @Test fun modelFilesKeepTheirNames() {
+        for (name in listOf("en-fa.tzf.gz", "en-fa.tzf", "en-fa.tzf (1).gz", "en-fa (2).tzf.gz", "folder/en-fa.tzf.gz", "EN-FA.TZF.GZ")) {
+            assertEquals(name, Catalog.models.first { it.id == "en-fa.tzf" }, Catalog.find(ModelStore.idFor(name)))
+        }
+        assertEquals("my model.tzf", ModelStore.idFor("my model.tzf.gz"))
+        assertEquals(".tzf", ModelStore.idFor(".gz"))
+    }
+
+    @Test fun transcriptFollowsTheEvents() {
+        val transcript = Transcript()
+        fun word(text: String, end: Double, join: Boolean = false) = """{"text":"$text","start":0.0,"end":$end${if (join) ",\"join\":true" else ""}}"""
+        transcript.add("[]")
+        assertEquals("", transcript.text)
+        transcript.add("""[{"type":"partial","open":[${word("When", 1.0)}],"tail":[${word("you", 1.2)}]}]""")
+        assertEquals("When you", transcript.text)
+        assertEquals("", transcript.fixed)
+        transcript.add("""[{"type":"commit","words":[${word("When", 1.0)},${word(",", 1.1, true)}]},{"type":"eou","at":1.5,"p":0.9},{"type":"partial","open":[],"tail":[${word("then", 2.0)}]}]""")
+        assertEquals("When,", transcript.fixed)
+        assertEquals(" then", transcript.open)
+        assertEquals(1.1, transcript.fixedUntil, 0.0)
+        transcript.add("""[{"type":"commit","words":[${word("then...", 2.0)}]}]""")
+        transcript.end()
+        assertEquals("nobody said the dots", "When, then", transcript.text)
+    }
+
+    @Test fun recordingKeepsWhatIsStillNeeded() {
+        val recording = Recording()
+        for (i in 0 until 4) recording.add(ShortArray(10) { (i * 10 + it).toShort() })
+        assertEquals((5..34).toList(), recording.copy(5, 35).map { it.toInt() })
+        recording.dropBefore(25)
+        assertEquals(20L, recording.start)
+        assertEquals(40L, recording.end)
+        assertEquals((22..39).toList(), recording.copy(22, 40).map { it.toInt() })
+        assertEquals(0, recording.copy(40, 40).size)
     }
 
     private fun tone(hertz: Double, rate: Int, seconds: Double) =

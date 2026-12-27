@@ -5,8 +5,8 @@ import android.util.Log
 import dev.notune.transcribe.audio.AudioInput
 import dev.notune.transcribe.engine.Engine
 import dev.notune.transcribe.engine.EngineException
+import dev.notune.transcribe.engine.Leveler
 import dev.notune.transcribe.engine.TextJoiner
-import dev.notune.transcribe.engine.Vad
 import java.io.Closeable
 import java.io.IOException
 import kotlin.math.log10
@@ -24,12 +24,11 @@ import kotlinx.coroutines.launch
 /**
  * One dictation, from opening the microphone to the finished text.
  *
- * Speech is turned into text piece by piece while the user still talks, so a
- * long dictation is ready soon after it ends.
+ * Speech is turned into text while the user still talks, so a long dictation
+ * is ready soon after it ends.
  */
 class Dictation(
     private val engine: Engine,
-    private val openVad: () -> Vad,
     private val input: AudioInput,
     private val options: Options,
     private val scope: CoroutineScope,
@@ -39,7 +38,6 @@ class Dictation(
         val stopAfterSilence: Float? = null,
         /** Give up when nobody says anything for this long. */
         val giveUpAfter: Float? = null,
-        val languageHint: String? = null,
     )
 
     enum class Problem { MICROPHONE, MICROPHONE_SILENT, NO_MODEL, MODEL, RECOGNITION }
@@ -73,9 +71,8 @@ class Dictation(
     val textSoFar: StateFlow<String> = _textSoFar
 
     private val frames = Channel<ShortArray>(Channel.UNLIMITED)
-    private val pieces = Channel<ShortArray>(Channel.UNLIMITED)
-    private val texts = mutableListOf<String>()
-    private val unfinished = ArrayDeque<ShortArray>()  // what a failed run left over
+    private val recording = Recording()  // everything whose words may still change
+    private var earlier = ""  // the text before a failure
     private var hold: Closeable? = null
     private var work: Job? = null
 
@@ -88,10 +85,7 @@ class Dictation(
         hold = engine.hold(Engine.Priority.DICTATION)
         engine.warmUp()
         Thread({ record() }, "recorder").start()
-        work = scope.launch(Dispatchers.Default) {
-            launch { split() }
-            transcribe()
-        }
+        work = scope.launch(Dispatchers.Default) { transcribe() }
     }
 
     /** The user is done speaking. */
@@ -124,7 +118,7 @@ class Dictation(
                 while (!cancelled) {
                     // The last word is often still on its way when the user taps stop.
                     if (stopping && tail-- <= 0) break
-                    val frame = ShortArray(Vad.FRAME)
+                    val frame = ShortArray(Leveler.FRAME)
                     if (!stream.read(frame)) break
                     if (silent && frame.any { it.toInt() != 0 }) silent = false
                     _level.value = loudness(frame)
@@ -141,51 +135,43 @@ class Dictation(
         }
     }
 
-    private suspend fun split() {
-        val recording = Recording()
-        val segmenter = Segmenter(Vad.FRAME)
-        val samples = FloatArray(Vad.FRAME)
-        // Without the detector, loudness has to do: words matter more than neat cuts.
-        val detector = try {
-            openVad()
-        } catch (e: Exception) {
-            Log.e(TAG, "voice detection: ${e.message}")
-            null
-        }
-        try {
-            detector.use { vad ->
-                for (frame in frames) {
-                    recording.add(frame)
-                    for (i in frame.indices) samples[i] = frame[i] / 32768f
-                    val probability = vad?.probability(samples) ?: if (loudness(frame) > 0.2f) 1f else 0f
-                    segmenter.add(probability)?.let { pieces.send(recording.copy(it.ranges)) }
-                    recording.dropBefore(segmenter.neededFrom)
-                    if (segmenter.heardSpeech) _heardSpeech.value = true
-
-                    val silence = segmenter.silentFrames * Vad.FRAME / 16_000f
-                    val limit = if (segmenter.heardSpeech) options.stopAfterSilence else options.giveUpAfter
-                    if (limit != null && silence >= limit) stop()
-                }
-                segmenter.finish()?.let { pieces.send(recording.copy(it.ranges)) }
-            }
-        } finally {
-            pieces.close()
-        }
-    }
-
     private suspend fun transcribe() {
+        val session = engine.session(Engine.Priority.DICTATION)
+        val start = recording.start
         var problem: Problem? = null
         try {
-            while (unfinished.isNotEmpty()) {
-                texts += engine.transcribe(unfinished.first().toFloats(), Engine.Priority.DICTATION, options.languageHint)
-                unfinished.removeFirst()
+            val leveler = Leveler()
+            var done = start  // samples that the session has heard
+            var words = ""
+            var lastWordAt = start
+            while (true) {
+                // What is already there goes first: all of it after a failure, or when the phone is behind.
+                if (recording.end == done && !receive()) break
+                while (receiveMore()) { /* take them all */ }
+                val end = minOf(recording.end, done + MOST_FRAMES * Leveler.FRAME)
+                val sound = recording.copy(done, end).toFloats()
+                for (at in sound.indices step Leveler.FRAME) {
+                    leveler.level(sound.copyOfRange(at, minOf(at + Leveler.FRAME, sound.size))).copyInto(sound, at)
+                }
+                session.push(sound)
+                done = end
+
+                _textSoFar.value = TextJoiner.join(listOf(earlier, session.transcript.text))
+                val settled = start + (session.transcript.fixedUntil * Engine.SAMPLE_RATE).toLong()
+                // Silence is not worth keeping, but a word may have begun that is not recognized yet.
+                val quiet = if (session.transcript.open.isEmpty()) done - KEPT_SAMPLES else 0
+                recording.dropBefore(maxOf(settled, quiet).coerceAtMost(done))
+                val now = _textSoFar.value.filter(Char::isLetterOrDigit)  // punctuation comes later, in the pause
+                if (now != words) {
+                    words = now
+                    lastWordAt = done
+                }
+                if (words.isNotEmpty()) _heardSpeech.value = true
+                val limit = if (words.isNotEmpty()) options.stopAfterSilence else options.giveUpAfter
+                if (limit != null && (done - lastWordAt).toFloat() / Engine.SAMPLE_RATE >= limit) stop()
             }
-            for (piece in pieces) {
-                unfinished += piece  // safe until its text is there
-                texts += engine.transcribe(piece.toFloats(), Engine.Priority.DICTATION, options.languageHint)
-                unfinished.removeLast()
-                _textSoFar.value = TextJoiner.join(texts)
-            }
+            session.finish()
+            earlier = TextJoiner.join(listOf(earlier, session.transcript.text))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -195,20 +181,28 @@ class Dictation(
                 EngineException.Reason.MODEL_DOES_NOT_LOAD -> Problem.MODEL
                 else -> Problem.RECOGNITION
             }
+            earlier = TextJoiner.join(listOf(earlier, session.transcript.fixed))
             // Keep listening; the user may be in the middle of a sentence.
-            for (piece in pieces) unfinished += piece
+            while (receive()) { /* keep them for another try */ }
+        } finally {
+            session.close()
         }
-        val text = TextJoiner.join(texts)
         finish(
             when {
-                problem != null -> Finished.Failed(problem, canRetry = unfinished.isNotEmpty())
-                text.isNotEmpty() -> Finished.Text(text)
+                problem != null -> Finished.Failed(problem, canRetry = recording.end > recording.start)
+                earlier.isNotEmpty() -> Finished.Text(earlier)
                 inputProblem != null -> Finished.Failed(inputProblem!!, canRetry = false)
                 silent -> Finished.Failed(Problem.MICROPHONE_SILENT, canRetry = false)
                 else -> Finished.Nothing
             },
         )
     }
+
+    /** Waits for the next frame. False when the recording is over. */
+    private suspend fun receive(): Boolean = frames.receiveCatching().getOrNull()?.let(recording::add) != null
+
+    /** Takes a frame that is already waiting. */
+    private fun receiveMore(): Boolean = frames.tryReceive().getOrNull()?.let(recording::add) != null
 
     private fun finish(result: Finished) {
         synchronized(this) {
@@ -221,6 +215,8 @@ class Dictation(
     companion object {
         private const val TAG = "OfflineVoice"
         private const val TAIL_FRAMES = 8  // a quarter of a second
+        private const val KEPT_SAMPLES = 5 * Engine.SAMPLE_RATE
+        private const val MOST_FRAMES = 16  // half a second at once, so that cancelling stays quick
 
         /** From -60 dB (0) to -15 dB (1). */
         internal fun loudness(frame: ShortArray): Float {

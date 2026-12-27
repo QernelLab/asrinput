@@ -7,6 +7,5 @@ local.properties
 *.jks
 *.keystore
 # Created by tools/fetch_model.sh
-/speechmodel/src/main/assets/model/
-*.gguf.part
+/app/src/main/assets/model/
 __pycache__/

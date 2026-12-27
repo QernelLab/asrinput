@@ -5,9 +5,16 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
 import dev.notune.transcribe.engine.Engine
+import dev.notune.transcribe.engine.Unpacked
+import java.io.BufferedInputStream
+import java.io.EOFException
 import java.io.File
 import java.io.FileInputStream
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -30,7 +37,7 @@ class ModelImport(
     private val engine: Engine,
     private val scope: CoroutineScope,
 ) {
-    enum class Problem { CANNOT_READ, NO_SPACE, NOT_A_MODEL, INCOMPLETE, NO_SPEECH_MODEL, DOES_NOT_RUN }
+    enum class Problem { CANNOT_READ, NO_SPACE, NOT_A_MODEL, INCOMPLETE, DOES_NOT_RUN }
 
     sealed interface State {
         data object Idle : State
@@ -95,7 +102,7 @@ class ModelImport(
         _state.value = State.Copying(title, -1f)
         val part = store.newPartFile()
         try {
-            (copy(source, part, title) ?: check(part, name, title))?.let { return it }
+            (copy(source, part, title) ?: check(part, title))?.let { return it }
             val model = store.install(part, name)
             store.select(model.id)
             engine.warmUp()
@@ -115,33 +122,46 @@ class ModelImport(
         descriptor.use {
             val size = it.length.takeIf { length -> length > 0 } ?: describe(source).second
             val free = target.parentFile!!.usableSpace - SPARE_BYTES
-            if (size > free) return State.Failed(Problem.NO_SPACE, size - free)
+            val needed = size + size / 4  // unpacked
+            if (needed > free) return State.Failed(Problem.NO_SPACE, needed - free)
 
-            FileInputStream(it.fileDescriptor).use { input ->
+            val counted = Counting(FileInputStream(it.fileDescriptor))
+            val input = try {
+                unpack(counted)
+            } catch (_: EOFException) {
+                return State.Failed(Problem.NOT_A_MODEL)
+            }
+            input.use {
                 target.outputStream().use { output ->
                     val buffer = ByteArray(1 shl 20)
                     var copied = 0L
                     var shown = -1
                     while (true) {
                         coroutineContext.ensureActive()
-                        val n = input.read(buffer)
+                        val n = try {
+                            input.read(buffer)
+                        } catch (e: IOException) {
+                            Log.e("OfflineVoice", "model import: ${e.message}")
+                            val broken = e is EOFException || e is ZipException
+                            return State.Failed(if (broken) Problem.INCOMPLETE else Problem.CANNOT_READ)
+                        }
                         if (n < 0) break
                         if (copied == 0L && !startsLikeModel(buffer, n)) return State.Failed(Problem.NOT_A_MODEL)
                         try {
                             output.write(buffer, 0, n)
                         } catch (e: IOException) {
                             Log.e("OfflineVoice", "model import: ${e.message}")
-                            return State.Failed(Problem.NO_SPACE, maxOf(size - copied, SPARE_BYTES))
+                            return State.Failed(Problem.NO_SPACE, maxOf(size - counted.count, SPARE_BYTES))
                         }
                         copied += n
-                        val percent = if (size > 0) (copied * 100 / size).toInt() else -1
+                        val percent = if (size > 0) (counted.count * 100 / size).toInt().coerceAtMost(100) else -1
                         if (percent != shown) {
                             shown = percent
                             _state.value = State.Copying(title, if (percent < 0) -1f else percent / 100f)
                         }
                     }
                     if (copied == 0L) return State.Failed(Problem.NOT_A_MODEL)
-                    if (copied < size) return State.Failed(Problem.INCOMPLETE)
+                    if (counted.count < size) return State.Failed(Problem.INCOMPLETE)
                     output.fd.sync()
                 }
             }
@@ -149,22 +169,37 @@ class ModelImport(
         return null
     }
 
-    private suspend fun check(file: File, name: String, title: String): State.Failed? {
+    private suspend fun check(file: File, title: String): State.Failed? {
         _state.value = State.Checking(title)
-        val known = Catalog.byFileName(ModelStore.idFor(name))
-        if (known != null && file.length() < known.size) return State.Failed(Problem.INCOMPLETE)
         engine.releaseMemory()  // two models at once are too much for many phones
-        return when (ModelCheckService.check(context, file.path)) {
+        return when (ModelCheckService.check(context, file.path, Unpacked.file(context, Unpacked.VAD).path)) {
             ModelCheckService.Verdict.GOOD -> null
-            ModelCheckService.Verdict.NO_SPEECH_MODEL -> State.Failed(Problem.NO_SPEECH_MODEL)
             // The file begins like a model but its content is cut off or not supported.
             ModelCheckService.Verdict.DOES_NOT_LOAD -> State.Failed(Problem.INCOMPLETE)
             ModelCheckService.Verdict.DOES_NOT_RUN -> State.Failed(Problem.DOES_NOT_RUN)
         }
     }
 
+    /** How much of the file was read, for the progress. */
+    private class Counting(input: InputStream) : FilterInputStream(input) {
+        var count = 0L
+            private set
+
+        override fun read(): Int = super.read().also { if (it >= 0) count++ }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) count += it }
+    }
+
+    /** The models are compressed, but some browsers unpack them while they download. */
+    private fun unpack(source: InputStream): InputStream {
+        val input = BufferedInputStream(source, 1 shl 16)
+        input.mark(2)
+        val compressed = input.read() == 0x1f && input.read() == 0x8b
+        input.reset()
+        return if (compressed) GZIPInputStream(input, 1 shl 16) else input
+    }
+
     private fun startsLikeModel(buffer: ByteArray, count: Int) =
-        count >= 4 && String(buffer, 0, 4, Charsets.ISO_8859_1) == "GGUF"
+        count >= 3 && String(buffer, 0, 3, Charsets.ISO_8859_1) == "TZF"
 
     /** File name and size as the source tells them. */
     private fun describe(source: Uri): Pair<String, Long> {
@@ -174,13 +209,10 @@ class ModelImport(
             }
         }.getOrNull()
         val name = found?.first ?: source.lastPathSegment ?: "model"
-        return withoutCopyNumber(name) to (found?.second ?: -1L)
+        return name to (found?.second ?: -1L)
     }
 
     companion object {
         private const val SPARE_BYTES = 100L * 1024 * 1024
-
-        /** Browsers save a second download as "name (1).gguf". It is still the same model. */
-        internal fun withoutCopyNumber(name: String) = name.replace(Regex("""\s*\(\d+\)(?=\.gguf$)""", RegexOption.IGNORE_CASE), "")
     }
 }

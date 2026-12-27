@@ -1,30 +1,11 @@
 package dev.notune.transcribe.engine
 
-/** What a model file says about itself. */
-data class ModelInfo(
-    val architecture: String,
-    val variant: String,
-    val languages: List<String>,
-    val recognizesSpeech: Boolean,
-    val detectsLanguage: Boolean,
-    val translates: Boolean,
-    val streams: Boolean,
-) {
+import java.util.Locale
+
+/** What a model file says about itself: the codes of its languages. */
+data class ModelInfo(val languages: List<String>) {
     companion object {
-        /** Fields in the order of describe() in native.cpp. */
-        internal fun parse(fields: Array<String>): ModelInfo {
-            val flags = fields[5]
-            val targets = fields[6].split(',').filter { it.isNotEmpty() }
-            return ModelInfo(
-                architecture = fields[0],
-                variant = fields[1].ifEmpty { fields[2] },
-                languages = fields[3].split(',').filter { it.isNotEmpty() },
-                recognizesSpeech = 'a' in flags,
-                detectsLanguage = 'd' in flags,
-                translates = 't' in flags && (targets.isEmpty() || "en" in targets),
-                streams = 's' in flags,
-            )
-        }
+        internal fun parse(codes: ByteArray) = ModelInfo(codes.toString(Charsets.UTF_8).split(',').filter { it.isNotEmpty() })
     }
 }
 
@@ -32,15 +13,13 @@ object LanguageChoice {
     const val AUTOMATIC = "auto"
 
     /**
-     * The language to tell the model, or null to let it find out.
+     * The one language to listen for. The models cannot find it out.
      *
-     * The user's setting comes first. Without one, a model that cannot detect
-     * the language gets the best guess from [hints] (the asking app, then the
-     * languages of the phone).
+     * The user's setting comes first, then the best guess from [hints] (the
+     * asking app, then the languages of the phone).
      */
-    fun resolve(info: ModelInfo, setting: String, hints: List<String>): String? {
+    fun resolve(info: ModelInfo, setting: String, hints: List<String>): String {
         if (setting != AUTOMATIC) find(info, setting)?.let { return it }
-        if (info.detectsLanguage || info.languages.size < 2) return null
         return hints.firstNotNullOfOrNull { find(info, it) } ?: find(info, "en") ?: info.languages.first()
     }
 
@@ -53,5 +32,30 @@ object LanguageChoice {
             ?: info.languages.firstOrNull { base(it).equals(base, ignoreCase = true) }
     }
 
-    fun base(tag: String): String = tag.substringBefore('-').substringBefore('_').lowercase()
+    fun base(tag: String): String = when (val base = tag.substringBefore('-').substringBefore('_').lowercase()) {
+        "nb", "nn" -> "no"
+        else -> base
+    }
+}
+
+/** The names of languages in the language of the app. */
+object LanguageNames {
+    /** Codes of tinyasr that Android writes differently. */
+    private val tags = mapOf("sr_latn" to "sr-Latn", "no-Bokmål" to "nb", "no-Nynorsk" to "nn")
+
+    /** With a capital letter, as in any list. */
+    fun of(code: String, locale: Locale): String {
+        tags[code]?.let { return display(it, locale) }
+        // Names of variants that Android does not know: "ar-Levantine" is "Arabic (Levantine)".
+        val variant = code.substringAfter('-', "")
+        val known = variant.isEmpty() || variant.length == 2 || variant.length == 4 && variant != "Gulf"
+        return if (known) display(code, locale) else "${display(code.substringBefore('-'), locale)} (${variant.replace('-', ' ')})"
+    }
+
+    /** The languages of a model without their variants: "English, Russian, Ukrainian". */
+    fun title(codes: List<String>, locale: Locale): String =
+        codes.map { it.substringBefore('-').substringBefore('_') }.distinct().joinToString(", ") { display(it, locale) }
+
+    private fun display(tag: String, locale: Locale): String =
+        Locale.forLanguageTag(tag).getDisplayName(locale).ifEmpty { tag }.replaceFirstChar { it.titlecase(locale) }
 }

@@ -1,32 +1,21 @@
 #!/usr/bin/env bash
-# Downloads the speech model of the Complete edition and prepares it for the app.
-# Needs curl and Python 3 with numpy.
+# Downloads the speech model that is included in the app. Needs curl and gzip.
 set -euo pipefail
 
-REPO=handy-computer/parakeet-ultra-gguf
-REVISION=a1539be1b849ea7463b88343e5277b373d0c4ea9
-FILE=parakeet-ultra-Q4_K_M.gguf
-SHA256=c69b7a5f9071a7afd8a1818ef7ae542c386c4b01ed0cac380c19a99947646bf9
-# The result of repack_model.py is the same everywhere.
-PACKED_SHA256=1509044a1b937fe00d07c8d3557237002a847206e81a5baf8df082a0bd7da236
-
+BASE=https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5/models
 root=$(cd "$(dirname "$0")/.." && pwd)
-cache=${MODEL_CACHE:-$HOME/.cache/offline-voice-input/models}
-target=$root/speechmodel/src/main/assets/model/included.gguf
+target=$root/app/src/main/assets/model
 matches() { [ -f "$2" ] && echo "$1  $2" | sha256sum --check --status; }
 
-if matches "$PACKED_SHA256" "$target"; then
-    echo "The model is already in place."
-    exit 0
-fi
-mkdir -p "$cache" "$(dirname "$target")"
-if ! matches "$SHA256" "$cache/$FILE"; then
-    curl --fail --location --retry 5 --output "$cache/$FILE.part" \
-        "https://huggingface.co/$REPO/resolve/$REVISION/$FILE"
-    matches "$SHA256" "$cache/$FILE.part" || { echo "Checksum mismatch" >&2; exit 1; }
-    mv "$cache/$FILE.part" "$cache/$FILE"
-fi
-python3 "$root/tools/repack_model.py" "$cache/$FILE" "$target.part"
-matches "$PACKED_SHA256" "$target.part" || { echo "Unexpected result of repack_model.py" >&2; exit 1; }
-mv "$target.part" "$target"
+fetch() {  # name, checksum, file in the app
+    if matches "$2" "$target/$3"; then return; fi
+    curl --fail --location --retry 5 --output "$target/$3.part" "$BASE/$1"
+    matches "$2" "$target/$3.part" || { echo "Checksum mismatch: $1" >&2; exit 1; }
+    mv "$target/$3.part" "$target/$3"
+}
+
+mkdir -p "$target"
+# Not named .gz, because the Android build tools unpack such assets on their own.
+fetch en-ru-uk.tzf.gz 5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53 included.tzgz
+fetch silero_vad.onnx.gz 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13 vad.tzgz
 echo "Model ready: $target"

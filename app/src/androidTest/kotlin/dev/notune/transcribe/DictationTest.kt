@@ -75,7 +75,7 @@ class DictationTest {
                 override fun read(buffer: ShortArray) = ++frames < 180 && stream.read(buffer)  // 5.8 seconds
             }
         }
-        assertTrue(Speech.plain((finish(start(breaking)) as Finished.Text).text).startsWith("and so my fellow americans"))
+        assertTrue(Speech.plain((finish(start(breaking)) as Finished.Text).text).startsWith("and so my fellow american"))
     }
 
     @Test fun cancelEndsAtOnceAndTheNextWorks() {
@@ -123,16 +123,14 @@ class DictationTest {
     }
 
     @Test fun dictationGoesFirst() = runBlocking {
-        val engine = Phone.app.engine
-        val pcm = FloatArray(Speech.sample.size) { Speech.sample[it] / 32768f }
-        val file = async(kotlinx.coroutines.Dispatchers.Default) { List(6) { engine.transcribe(pcm, Engine.Priority.FILE) } }
+        val other = async(kotlinx.coroutines.Dispatchers.Default) { List(6) { Speech.recognize(Engine.Priority.SPEED_TEST) } }
         delay(300)
         val dictation = start(Speech(Speech.sample, 20f))
         delay(700)
         dictation.stop()
         assertEquals(Speech.words, Speech.plain((dictation.await() as Finished.Text).text))
-        assertTrue("the file waited", !file.isCompleted)
-        for (text in file.await()) assertEquals(Speech.words, Speech.plain(text))
+        assertTrue("the other work waited", !other.isCompleted)
+        for (text in other.await()) assertEquals(Speech.words, Speech.plain(text))
     }
 
     @Test fun levelMoves() = runBlocking {

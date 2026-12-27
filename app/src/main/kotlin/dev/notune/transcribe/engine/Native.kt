@@ -1,38 +1,24 @@
 package dev.notune.transcribe.engine
 
-/** The functions of native.cpp. Only [Engine], [Vad] and the model check use them. */
+/** The functions of native.cpp. Only [Engine], the model list and the model check use them. */
 internal object Native {
-    const val OK = 0
-    const val ABORTED = 13
-    const val TRUNCATED = 18
-    const val REPETITION = 19
-
     init {
-        System.loadLibrary("offlinevoice")
+        System.loadLibrary("asrinput")
     }
 
-    external fun initialize(modules: Array<String>, directory: String): String?
-    external fun version(): String
-    external fun statusText(status: Int): String
-    external fun inspect(path: String, status: IntArray): Array<String>?
+    /** Keeps this thread on the fastest cores and returns their number, or 0 when it is unknown. */
+    external fun pinToFastCores(): Int
 
-    external fun open(path: String, threads: Int, status: IntArray): Long
-    external fun describe(handle: Long): Array<String>
-    external fun close(handle: Long)
-    external fun run(
-        handle: Long, number: Long, pcm: FloatArray, count: Int,
-        language: String?, translateTo: String?, status: IntArray,
-    ): ByteArray
-    external fun cancel(handle: Long, number: Long)
+    /** Throws an IOException with the reason when the files are no good. */
+    external fun open(path: String, vad: String, threads: Int): Long
+    external fun languages(model: Long): ByteArray
+    external fun close(model: Long)
 
-    external fun streamBegin(handle: Long, number: Long, language: String?): Int
-    external fun streamFeed(handle: Long, number: Long, pcm: FloatArray, count: Int): Int
-    external fun streamFinish(handle: Long, number: Long): Int
-    external fun streamText(handle: Long): ByteArray
-    external fun streamClose(handle: Long)
+    /** Starts a recognition in one language. It keeps its model alive, also after [close]. */
+    external fun begin(model: Long, language: ByteArray): Long
 
-    external fun vadOpen(path: String): Long
-    external fun vadFeed(handle: Long, pcm: FloatArray, count: Int): FloatArray?
-    external fun vadReset(handle: Long)
-    external fun vadClose(handle: Long)
+    /** What [Transcript] understands, or null when it failed. */
+    external fun push(session: Long, pcm: FloatArray): ByteArray?
+    external fun finish(session: Long): ByteArray?
+    external fun end(session: Long)
 }
