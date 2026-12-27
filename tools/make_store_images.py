@@ -4,7 +4,7 @@
     make_store_images.py [folder with raw screenshots] [folder with Roboto]
 
 Without arguments only the icon and the feature graphic are made. The raw
-screenshots are <language>/<1-6>.png, taken on a phone with 1080x2400 pixels.
+screenshots are <language>/<number>.png, taken on a phone with 1080x2400 pixels.
 Needs rsvg-convert.
 """
 import os
@@ -17,25 +17,13 @@ from xml.sax.saxutils import escape
 from make_icon import ART, BACKGROUND, LIGHT, ROOT, WHITE, cursor, rounded
 
 STORE = ROOT / "fastlane/metadata/android"
-DARK = "#005048"
-LANGUAGES = ["en-US", "de-DE", "es-ES", "fr-FR", "it-IT", "pt-BR", "ru-RU"]
+DARK = "#1B1F57"
+LANGUAGES = ["en-US"]
 
 # Line breaks are chosen by hand so that no line gets too long.
 CAPTIONS = {
-    "en-US": ["Speak instead\nof typing", "A keyboard\nfor your voice", "Subtitles for\nwhatever plays",
-              "Recordings\nbecome text", "Add models for\nmore languages", "No internet.\nNo account."],
-    "de-DE": ["Sprechen\nstatt tippen", "Eine Tastatur\nfür deine Stimme", "Untertitel für\nalles, was läuft",
-              "Aufnahmen\nwerden zu Text", "Modelle für\nweitere Sprachen", "Kein Internet.\nKein Konto."],
-    "es-ES": ["Habla en lugar\nde escribir", "Un teclado\npara tu voz", "Subtítulos para\ntodo lo que suena",
-              "Las grabaciones\nse vuelven texto", "Modelos para\nmás idiomas", "Sin internet.\nSin cuenta."],
-    "fr-FR": ["Parlez au lieu\nde taper", "Un clavier\npour votre voix", "Des sous-titres\npour tous les sons",
-              "Vos enregistrements\nen texte", "Des modèles pour\nd’autres langues", "Sans Internet.\nSans compte."],
-    "it-IT": ["Parla invece\ndi scrivere", "Una tastiera\nper la tua voce", "Sottotitoli per\ntutto ciò che suona",
-              "Le registrazioni\ndiventano testo", "Modelli per\naltre lingue", "Niente internet.\nNiente account."],
-    "pt-BR": ["Fale em vez\nde digitar", "Um teclado\npara a sua voz", "Legendas para\ntudo o que toca",
-              "Gravações\nviram texto", "Modelos para\nmais idiomas", "Sem internet.\nSem conta."],
-    "ru-RU": ["Говорите,\nа не печатайте", "Клавиатура\nдля голоса", "Субтитры\nдля любого звука",
-              "Записи\nстановятся текстом", "Модели для\nдругих языков", "Без интернета.\nБез аккаунта."],
+    "en-US": ["Speak instead\nof typing", "Words appear\nas you speak", "Switch languages\non the keyboard",
+              "Add models for\nmore languages", "No internet.\nNo account."],
 }
 
 

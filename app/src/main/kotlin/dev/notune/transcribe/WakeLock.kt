@@ -7,7 +7,7 @@ import android.os.PowerManager
 /** Lets work finish while the screen is off. */
 class WakeLock(context: Context, name: String) {
     private val lock = context.getSystemService(PowerManager::class.java)
-        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OfflineVoice:$name")
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QernelVoice:$name")
         .apply { setReferenceCounted(false) }
 
     @SuppressLint("Wakelock")

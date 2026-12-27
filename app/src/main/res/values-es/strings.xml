@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Entrada de voz sin conexión</string>
-    <string name="voice_keyboard_label">Teclado de voz (sin conexión)</string>
     <string name="ok">Aceptar</string>
     <string name="back">Atrás</string>
     <string name="close">Cerrar</string>

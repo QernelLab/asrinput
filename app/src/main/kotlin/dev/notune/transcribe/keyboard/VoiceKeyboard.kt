@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** A keyboard for dictation: one big button and the few keys that go with it. */
-open class VoiceKeyboard : InputMethodService() {
+class VoiceKeyboard : InputMethodService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val host = ServiceView()
     private val editor = Editor(this)

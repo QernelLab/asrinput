@@ -6,6 +6,9 @@ build/
 local.properties
 *.jks
 *.keystore
+# The key for releases, see docs/releasing.md
+/signing/
+/release/
 # Created by tools/fetch_model.sh
 /app/src/main/assets/model/
 __pycache__/

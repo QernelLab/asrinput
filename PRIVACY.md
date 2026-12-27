@@ -1,15 +1,13 @@
-# Privacy policy of Offline Voice Input
+# Privacy policy of Qernel Voice
 
-Offline Voice Input collects no data and sends no data. The app does not have Android's internet permission, so it has no way to connect to a server.
+Qernel Voice collects no data and sends no data. The app does not have Android's internet permission, so it has no way to connect to a server.
 
-**Microphone.** The app listens only while you dictate: in the voice panel, with the voice keyboard, or when an app you use asks Android for speech recognition. The recording exists only in the working memory of your phone until it has been turned into text. It is never stored.
+**Microphone.** The app listens only while you dictate with the voice keyboard. The recording exists only in the working memory of your phone until it has been turned into text. It is never stored. If you turn on "Keep recording when hidden", a dictation goes on after you close the keyboard, and a notification shows that. Dictation cannot be started in fields that the app or website marks as password fields. A field that shows the password as readable text may not be marked this way.
 
-**Sound of other apps.** Live subtitles use the sound that your phone plays while they are switched on. Android asks for your permission each time. The sound is turned into text on the phone and is not stored. The screen is not captured.
+**Text.** The recognized text goes to the text field that you are using. If that is not possible, it is kept inside the app and offered to you until you insert, copy or dismiss it.
 
-**Text.** The recognized text goes to the app or text field that you are using. If that is not possible, it is kept inside the app and offered to you until you insert, copy or dismiss it. If a keyboard opened the voice panel, or an app that does not wait for an answer, the text is also copied to the clipboard.
-
-**Audio files.** Files that you open are only read. Their text is stored inside the app until you discard it or open another file.
-
-**Speech models.** Links to models open in your browser. The website you visit there has its own privacy policy.
+**Speech models.** Links to models open in your browser. The website you visit there has its own privacy policy. Model files that you import stay inside the app until you delete them.
 
 The app contains no advertising, analytics or other tracking.
+
+Questions: https://github.com/QernelLab/asrinput/issues

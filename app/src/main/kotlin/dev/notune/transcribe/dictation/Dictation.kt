@@ -217,7 +217,7 @@ class Dictation(
     }
 
     companion object {
-        private const val TAG = "OfflineVoice"
+        private const val TAG = "QernelVoice"
         private const val TAIL_FRAMES = 8  // a quarter of a second
         private const val KEPT_SAMPLES = 5 * Engine.SAMPLE_RATE
         private const val MOST_FRAMES = 16  // half a second at once, so that cancelling stays quick

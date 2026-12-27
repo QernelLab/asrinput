@@ -1,0 +1,1 @@
+First version: a voice keyboard that types while you speak, entirely on your phone. English, Russian and Ukrainian are included; models for more languages can be added.

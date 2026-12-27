@@ -56,6 +56,8 @@ private fun Topic(@StringRes title: Int, @StringRes text: Int) =
 private class Work(val name: String, val by: String, val license: String, val url: String)
 
 private val works = listOf(
+    Work("Qernel Voice", "QernelLab", "GPL-3.0-or-later", "https://github.com/QernelLab/asrinput"),
+    Work("Offline Voice Input", "Noah Mühl", "Apache-2.0", "https://github.com/notune/android_transcribe_app"),
     Work("tinyasr", "dkaraush", "GPL-3.0-or-later", "https://github.com/dkaraush/tinyasr"),
     Work("Silero VAD", "Silero Team", "MIT", "https://github.com/snakers4/silero-vad"),
     Work("AndroidX, Jetpack Compose", "The Android Open Source Project", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),

@@ -44,7 +44,7 @@ object Phone {
     val context: Context get() = instrumentation.targetContext
     val app: App get() = context.app
     val device: UiDevice get() = UiDevice.getInstance(instrumentation)
-    val keyboard get() = "${context.packageName}/dev.notune.transcribe.RustInputMethodService"
+    val keyboard get() = "${context.packageName}/dev.notune.transcribe.keyboard.VoiceKeyboard"
 
     fun shell(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).bufferedReader().readText()

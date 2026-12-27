@@ -73,9 +73,9 @@ class DictationService : Service() {
     override fun onTimeout(startId: Int) = stopSelf()
 
     companion object {
-        private const val TAG = "OfflineVoice"
+        private const val TAG = "QernelVoice"
         private const val EXTRA_RECORDING = "recording"
-        private const val ACTION_STOP_RECORDING = "dev.notune.transcribe.STOP_RECORDING"
+        private const val ACTION_STOP_RECORDING = "io.github.qernellab.asrinput.STOP_RECORDING"
 
         // Both are only used on the main thread.
         private var wanted = false

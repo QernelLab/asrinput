@@ -59,7 +59,7 @@ class ModelCheckService : Service() {
     override fun onDestroy() = Process.killProcess(Process.myPid())
 
     companion object {
-        private const val TAG = "OfflineVoice"
+        private const val TAG = "QernelVoice"
         private const val PATH = "path"
         private const val VAD = "vad"
         private const val VERDICT = "verdict"

@@ -15,7 +15,7 @@ object Clipboard {
             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
             true
         } catch (e: RuntimeException) {
-            Log.w("OfflineVoice", "clipboard: ${e.message}")
+            Log.w("QernelVoice", "clipboard: ${e.message}")
             false
         }
         // From Android 13 on, the system shows what was copied.

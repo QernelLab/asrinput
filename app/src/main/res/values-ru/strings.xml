@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Офлайн-голосовой ввод</string>
-    <string name="voice_keyboard_label">Голосовая клавиатура (офлайн)</string>
     <string name="ok">ОК</string>
     <string name="back">Назад</string>
     <string name="close">Закрыть</string>

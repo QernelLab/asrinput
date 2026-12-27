@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Offline Voice Input</string>
-    <string name="voice_keyboard_label">Voice keyboard (offline)</string>
+    <string name="app_name" translatable="false">Qernel Voice</string>
+    <string name="voice_keyboard_label" translatable="false">Qernel Voice</string>
     <string name="ok">OK</string>
     <string name="back">Back</string>
     <string name="close">Close</string>

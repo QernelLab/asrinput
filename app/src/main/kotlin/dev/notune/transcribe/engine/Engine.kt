@@ -223,7 +223,7 @@ class Engine(
 
     companion object {
         const val SAMPLE_RATE = 16_000
-        private const val TAG = "OfflineVoice"
+        private const val TAG = "QernelVoice"
         private val FASTEST = Cores(90, 8)  // as tinyasr recommends
         private const val IDLE_MILLIS = 5 * 60_000L
 

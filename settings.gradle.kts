@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "offline-voice-input"
+rootProject.name = "asrinput"
 include(":app")

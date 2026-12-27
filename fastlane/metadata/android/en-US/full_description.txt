@@ -1,26 +1,29 @@
-Speak instead of typing, in any app. Everything happens on your phone: this app does not even have permission to use the internet.
+Speak instead of typing, in any app. Qernel Voice is a voice keyboard that turns speech into text entirely on your phone. It does not even have permission to use the internet.
 
-VOICE INPUT EVERYWHERE
-• Tap the microphone in an app or on a website, speak, and the text is there
-• A voice keyboard with one big button for all other text fields
-• Works as the speech recognition service for other apps
+LIVE VOICE TYPING
+• Words appear while you speak
+• One big button, plus space, enter and backspace
+• Slide along the space bar to move the cursor, or from backspace to delete words
 
-LIVE SUBTITLES
-• See what is said in videos, podcasts and other audio, on top of any app
-• Move the subtitles where you want them
+NEXT TO YOUR KEYBOARD
+• Keep typing with Gboard, Samsung Keyboard or any other keyboard
+• Switch to Qernel Voice to speak, and back with one tap
 
-RECORDINGS TO TEXT
-• Share a voice message, interview or lecture and get its text
-• Recordings that last for hours are fine
+MANY LANGUAGES
+• English, Russian and Ukrainian are included
+• Models for many more languages can be added: they are downloaded in your browser and imported
+• Change the language right on the keyboard
 
 PRIVATE
 • No internet permission, no account, no ads, no tracking
 • Recordings are never stored
+• Dictation cannot be started in fields marked as password fields
 • Open source
 
 GOOD TO KNOW
-• The recommended speech model understands 25 European languages and recognizes by itself which one you speak
-• If your edition comes without a model, the app shows you at the first start how to add one
-• More models for more languages, or for translation into English, can be added from a file
-• Gboard and Samsung Keyboard only use their own voice input. With them, switch to the voice keyboard of this app.
-• Live subtitles need Android 10 or newer. Some apps do not let others hear their sound.
+• The microphone key of Gboard and Samsung Keyboard only works with their own voice input. Use the keyboard symbol at the bottom of the screen to switch to Qernel Voice.
+• Speech recognition makes mistakes. How many depends on the language, the microphone and the noise around you.
+
+OPEN SOURCE
+License: GPL-3.0. Source code, questions and suggestions: https://github.com/QernelLab/asrinput
+Speech recognition: tinyasr. Based on Offline Voice Input by Noah Mühl.

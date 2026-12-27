@@ -1,84 +1,55 @@
-# Offline Voice Input
+# Qernel Voice
 
-Turns speech into text on Android, entirely on the phone. The app has no internet permission, no account and no tracking, and it never stores recordings.
-
-[<img src="https://i.ibb.co/q0mdc4Z/get-it-on-github.png"
-alt="Get it on GitHub"
-height="80">](https://github.com/notune/android_transcribe_app/releases/latest)
-[<img src="https://play.google.com/intl/en_us/badges/images/generic/en-play-badge.png"
-alt="Get it on Google Play"
-height="80">](https://play.google.com/store/apps/details?id=dev.notune.transcribe)
-[<img src=".github/badges/get-it-on-obtainium.png"
-alt="Get it on Obtainium"
-height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.notune.transcribe%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fnotune%2Fandroid_transcribe_app%22%2C%22author%22%3A%22notune%22%2C%22name%22%3A%22Offline%20Voice%20Input%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22fdroid%5C%22%2C%5C%22invertAPKFilter%5C%22%3Atrue%7D%22%7D)
-
-<p>
-  <img src="docs/screenshots/panel.png" width="32%" alt="The voice panel over a chat">
-  <img src="docs/screenshots/keyboard.png" width="32%" alt="The voice keyboard while recording">
-  <img src="docs/screenshots/subtitles.png" width="32%" alt="Live subtitles over a video">
-</p>
-<p>
-  <img src="docs/screenshots/file.png" width="32%" alt="The text of an audio file">
-  <img src="docs/screenshots/models.png" width="32%" alt="The list of speech models">
-  <img src="docs/screenshots/home.png" width="32%" alt="The home screen: voice input is ready">
-</p>
+**Offline voice typing for Android.** A voice keyboard with on-device Automatic Speech Recognition (ASR): speak, and the words appear in any app while you talk. The app has no internet permission, no account and no tracking, and it never stores recordings.
 
 ## What it does
 
-- **Voice input in any app**: a small panel for the microphone button of keyboards, apps and websites
-- **Voice keyboard** with a large record button, space, enter, backspace and a key back to the previous keyboard. Slide along the space bar to move the cursor, and from backspace to the left to delete words.
-- **Speech recognition service** for apps that use Android's `SpeechRecognizer`
-- **Live subtitles** for videos, podcasts and other sound (Android 10 and newer)
-- **Text from audio and video files**, also from recordings that last for hours
-- **Models**: open a `.gguf` file for [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) with the app, switch between models, measure their speed. Some translate into English.
+- **Live typing**: words appear while you speak, and correct themselves until the phrase is finished
+- **Works next to your keyboard**: speak with Qernel Voice, type with Gboard, Samsung Keyboard or any other
+- **Language key**: switch the language, and the speech model with it, right on the keyboard
+- **38 speech models** from [tinyasr](https://github.com/dkaraush/tinyasr), about 30 to 40 MB each. English, Russian and Ukrainian are included; the others are downloaded in the browser and imported.
+- **Quick corrections**: slide along the space bar to move the cursor, and from backspace to the left to delete words
+- **Private**: no internet permission at all. Dictation cannot be started in fields that are marked as password fields.
 
-The included model understands 25 languages: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. Models for more languages can be added.
+The app is available in English, German, Spanish, Catalan, French, Italian, Portuguese and Russian. It needs Android 8 or newer and a 64-bit processor.
 
-The app itself is available in English, German, Spanish, Catalan, French, Italian, Portuguese and Russian. It needs Android 8 or newer and a 64-bit processor.
+## How to use it
 
-## Which keyboards work with it?
+1. Install the app, allow the microphone and turn on the keyboard **Qernel Voice**. The start page leads through it.
+2. Tap a text field, then the keyboard symbol at the bottom edge of the screen, and choose **Qernel Voice**.
+3. Tap the big button and speak. Tap it again when you are done.
+4. The keyboard key brings you back to your usual keyboard.
 
-| Keyboard | |
-|---|---|
-| HeliBoard, FlorisBoard, AnySoftKeyboard, Unexpected Keyboard | Turn on the voice keyboard of this app. Their microphone key then opens it. |
-| SwiftKey | Turn off *Multi-modal voice typing* in its settings under *Rich input*. Its microphone key then opens the voice panel. |
-| Gboard, Samsung Keyboard | Their microphone key only works with the voice input of Google or Samsung. Switch to the voice keyboard of this app instead. |
+The microphone key of Gboard and Samsung Keyboard only works with the voice input of Google or Samsung; no other app can change that. In HeliBoard, FlorisBoard, AnySoftKeyboard and Unexpected Keyboard, the microphone key opens Qernel Voice.
 
-The help page in the app explains the steps.
+## Automatic Speech Recognition (ASR)
 
-## Editions
+The recognition runs on the phone with [tinyasr](https://github.com/dkaraush/tinyasr), a small library written in Rust with 4-bit models. A recognition listens for one language, which you choose on the keyboard. "Automatic" uses the language of the phone.
 
-| Edition | Gradle flavor | Speech model |
-|---|---|---|
-| Google Play | `play` | included, as an asset pack |
-| Complete APK | `complete` | included |
-| Without a model (F-Droid) | `fdroid` | downloaded in the browser and imported on first start |
-
-The included model is [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) (25 European languages, CC-BY-4.0) in the 4-bit version from [handy-computer](https://huggingface.co/handy-computer/parakeet-ultra-gguf). `tools/repack_model.py` stores some of its tensors in another format, so that the app can use the file straight from the APK and needs much less memory.
+"Speech model" in the app lists all models and has a speed test. On a Galaxy S24 Ultra, 11 seconds of speech took 6.7 seconds of work on one processor core, so the text keeps up with the voice.
 
 ## Building
 
-You need JDK 17 or newer and the Android SDK with NDK 28.2.13676358 and CMake 3.22.1.
+With Docker, nothing else has to be installed:
 
 ```sh
-git clone --recurse-submodules https://github.com/notune/android_transcribe_app.git
-cd android_transcribe_app
-./gradlew :app:assembleFdroidDebug      # without a model
-
-tools/fetch_model.sh                    # downloads and prepares the model, 486 MB
-./gradlew :app:assembleCompleteDebug
+git clone https://github.com/QernelLab/asrinput.git
+cd asrinput
+tools/fetch_model.sh             # downloads the included model, 35 MB
+docker/run.sh --build-image      # once; accepts the Android SDK licenses
+docker/run.sh ./gradlew :app:assembleDebug
 ```
 
-transcribe.cpp is a submodule. The build works on a copy of it with `third_party/patches/transcribe.cpp.patch` applied, which adds loading a model from a part of a file (needed to use it inside the APK), limits the CPU variants that are built, and contains the fix from [pull request 218](https://github.com/handy-computer/transcribe.cpp/pull/218), without which live text stops after the end of a sentence.
+Without it you need JDK 17 or newer, the Android SDK with NDK 28.2.13676358 and CMake 3.22.1, and Rust 1.85 or newer with the targets `aarch64-linux-android` and `x86_64-linux-android`.
 
 ## Tests
 
 ```sh
-./gradlew :app:testFdroidDebugUnitTest
+docker/run.sh ./gradlew :app:testDebugUnitTest
 
-# On a device or emulator. The import test needs a small model, the live text test the recommended Nemotron:
-adb push whisper-tiny-Q8_0.gguf nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf /data/local/tmp/
-./gradlew :app:connectedCompleteDebugAndroidTest
+# On a device or emulator. The import test needs the model en-fa of tinyasr:
+adb push en-fa.tzf.gz /data/local/tmp/
+./gradlew :app:connectedDebugAndroidTest
 ```
 
 The tests on the device play the part of other apps and replace the microphone with a recording, so they need no sound.
@@ -89,15 +60,17 @@ Everything is in `app/src/main/kotlin/dev/notune/transcribe`:
 
 | Package | |
 |---|---|
-| `engine` | the one loaded model that all features share, voice activity detection, joining of text |
+| `keyboard` | the voice keyboard, and how words get into a text field while they are spoken |
 | `dictation` | a recording and how it becomes text; text that could not be inserted |
+| `engine` | the one loaded model, and what it reports |
 | `audio` | microphone, resampling, audio focus |
-| `panel`, `keyboard`, `recognizer`, `subtitles`, `files` | one package for each feature |
-| `models` | recommended models, import, speed test |
+| `models` | the list of models, import, speed test |
 | `ui`, `settings` | the screens of the app |
 
-`app/src/main/cpp/native.cpp` connects Kotlin with transcribe.cpp. Releases are described in [docs/releasing.md](docs/releasing.md).
+`app/src/main/cpp/native.cpp` connects Kotlin with tinyasr, which is in `third_party/tinyasr`. Releases are described in [docs/releasing.md](docs/releasing.md).
 
-## License
+## License and thanks
 
-Apache License 2.0, see [LICENSE](LICENSE). The licenses of the parts it uses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+GNU General Public License, version 3 or later, see [LICENSE](LICENSE).
+
+Qernel Voice is made from [Offline Voice Input](https://github.com/notune/android_transcribe_app) by Noah Mühl (Apache License 2.0, see [NOTICE](NOTICE) and [LICENSE-APACHE](LICENSE-APACHE)) and recognizes speech with tinyasr by dkaraush (GPL-3.0-or-later). All parts are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,15 @@
+Qernel Voice
+Copyright (c) 2026 QernelLab
+
+This app as a whole is under the GNU General Public License, version 3 or
+later, see LICENSE.
+
+It is made from Offline Voice Input 1.0.3 by Noah Mühl
+(https://github.com/notune/android_transcribe_app), which is under the Apache
+License 2.0, see LICENSE-APACHE. QernelLab changed it in December 2026:
+speech is recognized by tinyasr, words appear while they are spoken, the
+language can be chosen on the keyboard, and live subtitles, file
+transcription, the microphone panel and the recognition service were removed.
+The git history shows every change.
+
+Other works in the app are listed in THIRD_PARTY_NOTICES.md.

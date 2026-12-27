@@ -41,6 +41,11 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
             <!-- Model files. Android does not know their type, so most apps hand them over as bytes. -->
             <intent-filter android:label="@string/model_open_label">
                 <action android:name="android.intent.action.VIEW" />
@@ -52,21 +57,9 @@
                 <data android:mimeType="application/x-gzip" />
             </intent-filter>
         </activity>
-        <!-- The name of this activity before version 1.0. Icons on the home screen point to it. -->
-        <activity-alias
-            android:name=".MainActivity"
-            android:exported="true"
-            android:targetActivity=".ui.MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <!-- The voice keyboard, see KnownNames.kt. -->
+        <!-- Android remembers by this name which keyboard is turned on, so it must stay. -->
         <service
-            android:name=".RustInputMethodService"
+            android:name=".keyboard.VoiceKeyboard"
             android:exported="true"
             android:label="@string/voice_keyboard_label"
             android:permission="android.permission.BIND_INPUT_METHOD">

@@ -15,7 +15,7 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "dev.notune.transcribe"
+        applicationId = "io.github.qernellab.asrinput"  // can never change once the app is on Google Play
         minSdk = 26
         targetSdk = 36
         versionCode = property("app.versionCode").toInt()
@@ -48,7 +48,7 @@ android {
         generateLocaleConfig = true
     }
 
-    // CI passes the keystore in; without it release builds stay unsigned.
+    // tools/release.sh passes the key in; without it release builds stay unsigned.
     val keystore = providers.environmentVariable("KEYSTORE_FILE").orNull
     if (keystore != null) {
         signingConfigs.create("release") {

@@ -40,7 +40,7 @@ class SpeedTest(private val context: Context, private val engine: Engine, privat
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("OfflineVoice", "speed test: ${e.message}")
+                Log.e("QernelVoice", "speed test: ${e.message}")
                 State.Failed(
                     when ((e as? EngineException)?.reason) {
                         EngineException.Reason.NO_MODEL -> Problem.NO_MODEL

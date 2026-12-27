@@ -1,7 +1,9 @@
-tinyasr, with its models
-========================
+Qernel Voice, and tinyasr with its models
+=========================================
 
+Copyright (c) 2026 QernelLab, https://github.com/QernelLab/asrinput
 Copyright (c) the tinyasr authors, https://github.com/dkaraush/tinyasr
+Based on Offline Voice Input by Noah Mühl, https://github.com/notune/android_transcribe_app, which is under the Apache License 2.0 below.
 License: GNU General Public License, version 3 or later
 
 GNU GENERAL PUBLIC LICENSE

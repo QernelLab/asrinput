@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the app icon: sound waves that turn into a text cursor.
+"""Draws the app icon: a Q with a voice in it.
 
 Writes the Android vector drawables and the SVG sources of the store images.
 """
@@ -10,9 +10,10 @@ RES = ROOT / "app/src/main/res/drawable"
 ART = ROOT / "design"
 
 # Bars around the center of a 108x108 canvas: distance from the middle, height.
-BARS = [(-24, 14), (-16, 28), (-8, 18), (8, 18), (16, 28), (24, 14)]
-WIDTH = 4.6
+BARS = [(-11.6, 7), (-5.8, 17), (0, 25), (5.8, 13), (11.6, 7)]
+WIDTH = 3.4
 CURSOR = 44
+RING, STROKE = 23, 5.6  # the letter Q around the bars
 
 
 def rounded(x, y, w, h, r):
@@ -35,29 +36,43 @@ def cursor(cx=54, cy=54, scale=1.0):
     return stem + top + bottom
 
 
-def vector(paths, size=108, view="108", extra=""):
-    body = "\n".join(f'    <path android:fillColor="{color}" android:fillType="nonZero" android:pathData="{data}" />' for color, data in paths)
-    return (f'<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="{size}dp"\n    android:height="{size}dp"\n'
-            f'    android:viewportWidth="{view}"\n    android:viewportHeight="{view}">\n{extra}{body}\n</vector>\n')
+def ring(cx=54, cy=54, scale=1.0):
+    """The Q as lines: a circle and its tail."""
+    r = RING * scale
+    near, far = 11.5 * scale, 21.5 * scale
+    return (f"M{cx - r:.2f},{cy:.2f}a{r:.2f},{r:.2f} 0 1 1 {2 * r:.2f},0a{r:.2f},{r:.2f} 0 1 1 -{2 * r:.2f},0z"
+            f"M{cx + near:.2f},{cy + near:.2f}L{cx + far:.2f},{cy + far:.2f}")
 
 
-BACKGROUND = "#006A60"
-LIGHT = "#9EF2E4"
+def vector(paths, line=None, width=108, height=108):
+    """[paths] are filled; [line] is a color, a path and a thickness."""
+    body = "".join(f'    <path android:fillColor="{color}" android:pathData="{data}" />\n' for color, data in paths)
+    if line:
+        color, data, thickness = line
+        body += (f'    <path android:strokeColor="{color}" android:strokeWidth="{thickness:.2f}" android:strokeLineCap="round"\n'
+                 f'        android:pathData="{data}" />\n')
+    return (f'<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="{width}dp"\n    android:height="{height}dp"\n'
+            f'    android:viewportWidth="{width}"\n    android:viewportHeight="{height}">\n{body}</vector>\n')
+
+
+def drawing(cx, cy, scale):
+    """The same for SVG."""
+    return (f'<path fill="{LIGHT}" d="{bars(cx, cy, scale)}"/>'
+            f'<path fill="none" stroke="{WHITE}" stroke-width="{STROKE * scale:.2f}" stroke-linecap="round" d="{ring(cx, cy, scale)}"/>')
+
+
+BACKGROUND = "#2A2F7A"
+LIGHT = "#8FE3FF"
 WHITE = "#FFFFFF"
 
 if __name__ == "__main__":
     ART.mkdir(exist_ok=True)
     (RES / "ic_launcher_background.xml").write_text(vector([(BACKGROUND, "M0,0h108v108h-108z")]))
-    (RES / "ic_launcher_foreground.xml").write_text(vector([(LIGHT, bars()), (WHITE, cursor())]))
-    (RES / "ic_launcher_monochrome.xml").write_text(vector([(WHITE, bars() + cursor())]))
-    banner = (f'<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="320dp"\n    android:height="180dp"\n'
-              f'    android:viewportWidth="320"\n    android:viewportHeight="180">\n'
-              f'    <path android:fillColor="{BACKGROUND}" android:pathData="M0,0h320v180h-320z" />\n'
-              f'    <path android:fillColor="{LIGHT}" android:pathData="{bars(160, 90, 2.4)}" />\n'
-              f'    <path android:fillColor="{WHITE}" android:pathData="{cursor(160, 90, 2.4)}" />\n</vector>\n')
-    (RES / "tv_banner.xml").write_text(banner)
+    (RES / "ic_launcher_foreground.xml").write_text(vector([(LIGHT, bars())], (WHITE, ring(), STROKE)))
+    (RES / "ic_launcher_monochrome.xml").write_text(vector([(WHITE, bars())], (WHITE, ring(), STROKE)))
+    (RES / "tv_banner.xml").write_text(vector(
+        [(BACKGROUND, "M0,0h320v180h-320z"), (LIGHT, bars(160, 90, 2.4))], (WHITE, ring(160, 90, 2.4), STROKE * 2.4), 320, 180))
     # Google Play rounds the corners itself.
-    scale = 512 / 72
     (ART / "icon.svg").write_text(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="{BACKGROUND}"/>'
-        f'<path fill="{LIGHT}" d="{bars(256, 256, scale)}"/><path fill="{WHITE}" d="{cursor(256, 256, scale)}"/></svg>\n')
+        f'{drawing(256, 256, 512 / 72)}</svg>\n')

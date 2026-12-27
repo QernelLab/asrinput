@@ -34,6 +34,6 @@ class PendingText(context: Context) {
                 part.writeSafely { it.write(text.toByteArray()) }
                 check(part.renameTo(file))
             }
-        }.onFailure { Log.e("OfflineVoice", "keeping the text: ${it.message}") }
+        }.onFailure { Log.e("QernelVoice", "keeping the text: ${it.message}") }
     }
 }

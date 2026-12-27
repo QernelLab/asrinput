@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Entrada de voz offline</string>
-    <string name="voice_keyboard_label">Teclado de voz (offline)</string>
     <string name="ok">OK</string>
     <string name="back">Voltar</string>
     <string name="close">Fechar</string>

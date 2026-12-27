@@ -89,7 +89,7 @@ class ModelImport(
             } catch (_: CancellationException) {
                 State.Idle
             } catch (e: Exception) {
-                Log.e("OfflineVoice", "model import", e)
+                Log.e("QernelVoice", "model import", e)
                 State.Failed(Problem.CANNOT_READ)
             }
             working = false  // first, so that the next import can start as soon as the result is there
@@ -116,7 +116,7 @@ class ModelImport(
         val descriptor = try {
             context.contentResolver.openAssetFileDescriptor(source, "r")
         } catch (e: Exception) {
-            Log.e("OfflineVoice", "model import: ${e.message}")
+            Log.e("QernelVoice", "model import: ${e.message}")
             null
         } ?: return State.Failed(Problem.CANNOT_READ)
         descriptor.use {
@@ -141,7 +141,7 @@ class ModelImport(
                         val n = try {
                             input.read(buffer)
                         } catch (e: IOException) {
-                            Log.e("OfflineVoice", "model import: ${e.message}")
+                            Log.e("QernelVoice", "model import: ${e.message}")
                             val broken = e is EOFException || e is ZipException
                             return State.Failed(if (broken) Problem.INCOMPLETE else Problem.CANNOT_READ)
                         }
@@ -150,7 +150,7 @@ class ModelImport(
                         try {
                             output.write(buffer, 0, n)
                         } catch (e: IOException) {
-                            Log.e("OfflineVoice", "model import: ${e.message}")
+                            Log.e("QernelVoice", "model import: ${e.message}")
                             return State.Failed(Problem.NO_SPACE, maxOf(size - counted.count, SPARE_BYTES))
                         }
                         copied += n
