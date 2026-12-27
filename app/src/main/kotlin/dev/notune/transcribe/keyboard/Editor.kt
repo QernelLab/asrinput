@@ -221,6 +221,16 @@ internal class Editor(private val service: InputMethodService) {
         /** Characters on each side of the cursor. No finger slides farther in one go. */
         private const val SLIDE_REACH = 4000
 
+        /** Not for visible passwords: some apps call any text so that must not be corrected. */
+        fun isPassword(inputType: Int): Boolean {
+            val variation = inputType and InputType.TYPE_MASK_VARIATION
+            return when (inputType and InputType.TYPE_MASK_CLASS) {
+                InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                else -> false
+            }
+        }
+
         /** The action behind the enter key, or null for a new line. */
         fun enterAction(info: EditorInfo?): Int? {
             if (info == null) return null

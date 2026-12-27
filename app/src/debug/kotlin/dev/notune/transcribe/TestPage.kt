@@ -29,6 +29,7 @@ class TestPage : Activity() {
     lateinit var note: Field
     lateinit var search: EditText
     lateinit var send: EditText
+    lateinit var password: EditText
     lateinit var log: TextView
 
     override fun onCreate(state: Bundle?) {
@@ -48,6 +49,7 @@ class TestPage : Activity() {
         note = field("note", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, EditorInfo.IME_ACTION_NONE)
         search = field("search", InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_SEARCH)
         send = field("send", InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_SEND)
+        password = field("password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, EditorInfo.IME_ACTION_DONE)
         log = TextView(this).also(page::addView)
         setContentView(page)
         current = this

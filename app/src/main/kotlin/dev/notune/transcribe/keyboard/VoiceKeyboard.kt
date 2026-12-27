@@ -21,6 +21,10 @@ import dev.notune.transcribe.dictation.Dictation
 import dev.notune.transcribe.dictation.Dictation.Finished
 import dev.notune.transcribe.dictation.Dictation.State
 import dev.notune.transcribe.dictation.DictationService
+import dev.notune.transcribe.engine.Engine
+import dev.notune.transcribe.engine.LanguageChoice
+import dev.notune.transcribe.models.SpokenLanguage
+import dev.notune.transcribe.models.SpokenLanguages
 import dev.notune.transcribe.ui.MainActivity
 import dev.notune.transcribe.ui.ServiceView
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +33,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** A keyboard for dictation: one big button and the few keys that go with it. */
@@ -46,6 +51,16 @@ open class VoiceKeyboard : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         scope.launch { app.pendingText.text.collect { keys.pending.value = it } }
+        scope.launch {
+            combine(app.models.models, app.models.selectedId, app.settings.language.flow) { models, id, setting -> Triple(models, id, setting) }
+                .collectLatest { (models, id, setting) ->
+                    val known = models.mapNotNull { model -> app.models.info(model)?.let { model to it } }
+                    val languages = SpokenLanguages.list(known, resources.configuration.locales[0])
+                    val code = known.firstOrNull { it.first.id == id }?.let { LanguageChoice.resolve(it.second, setting, Engine.phoneLanguages()) }
+                    keys.languages.value = languages
+                    keys.language.value = languages.firstOrNull { it.modelId == id && it.code == code }
+                }
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -65,6 +80,7 @@ open class VoiceKeyboard : InputMethodService() {
                 onInsertPending = ::insertPending,
                 onDismissPending = { app.pendingText.take() },
                 onFix = ::openApp,
+                onLanguage = ::choose,
             )
         }
     }
@@ -91,6 +107,7 @@ open class VoiceKeyboard : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         keys.enterAction.value = Editor.enterAction(info)
+        keys.password.value = Editor.isPassword(info?.inputType ?: 0)
     }
 
     override fun onUpdateSelection(
@@ -134,6 +151,7 @@ open class VoiceKeyboard : InputMethodService() {
 
     private fun onRecord() {
         if (keys.leaving.value != null) return
+        keys.choosing.value = false
         val dictation = keys.dictation.value
         when (val state = dictation?.state?.value) {
             State.Recording -> dictation.stop()
@@ -148,7 +166,19 @@ open class VoiceKeyboard : InputMethodService() {
         }
     }
 
+    /** For the next dictation. */
+    private fun choose(language: SpokenLanguage) {
+        keys.choosing.value = false
+        app.settings.language.value = language.code
+        if (app.models.selected()?.id != language.modelId) {
+            app.models.select(language.modelId)
+            app.speedTest.reset()
+            app.engine.warmUp()
+        }
+    }
+
     private fun record() {
+        if (Editor.isPassword(currentInputEditorInfo?.inputType ?: 0)) return  // the status line tells why
         keys.missing.value = missing()
         if (keys.missing.value != null) return openApp()
         val dictation = app.dictations.start()

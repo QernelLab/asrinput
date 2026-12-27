@@ -77,6 +77,7 @@ class ModelStore(private val context: Context) {
     /** The languages of a model. One that the app does not know is loaded for a moment. */
     suspend fun info(model: InstalledModel): ModelInfo? = withContext(Dispatchers.IO) {
         if (model.file == null) return@withContext ModelInfo(Catalog.included.languages)
+        Catalog.find(model.id)?.let { return@withContext ModelInfo(it.languages) }
         infoCache[model.id to model.version] ?: runCatching {
             val handle = Native.open(model.file.path, Unpacked.file(context, Unpacked.VAD).path, 1)
             val info = ModelInfo.parse(Native.languages(handle))

@@ -27,6 +27,7 @@
     <string name="problem_model">Речевая модель не загружается. Выберите другую в приложении.</string>
     <string name="problem_recognition">При распознавании произошла ошибка.</string>
     <string name="tap_to_speak">Нажмите и говорите</string>
+    <string name="no_passwords">Пароли нельзя диктовать</string>
     <string name="tap_to_try_again">Нажмите, чтобы повторить.</string>
     <string name="insert_pending">Вставить: %1$s</string>
     <string name="key_backspace">Стереть</string>

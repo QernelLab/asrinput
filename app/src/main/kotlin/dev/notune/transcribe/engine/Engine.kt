@@ -227,7 +227,7 @@ class Engine(
         private val FASTEST = Cores(90, 8)  // as tinyasr recommends
         private const val IDLE_MILLIS = 5 * 60_000L
 
-        private fun phoneLanguages(): List<String> {
+        internal fun phoneLanguages(): List<String> {
             val locales = android.content.res.Resources.getSystem().configuration.locales
             return (0 until locales.size()).map { locales[it].toLanguageTag() }.ifEmpty { listOf(Locale.getDefault().toLanguageTag()) }
         }

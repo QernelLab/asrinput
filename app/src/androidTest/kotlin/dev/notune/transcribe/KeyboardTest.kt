@@ -282,6 +282,23 @@ class KeyboardTest {
         assertEquals(null, Phone.app.pendingText.text.value)
     }
 
+    @Test fun languageKeyChooses() {
+        focus(page.note)
+        fun key(name: String) = Phone.text(R.string.spoken_language) + ": " + name
+        Phone.find(key("English")).click()
+        Phone.find("Russian").click()
+        Phone.find(key("Russian"))
+        assertEquals("ru", Phone.app.settings.language.value)
+    }
+
+    @Test fun passwordsAreNotRecorded() {
+        focus(page.password)
+        Phone.find(R.string.no_passwords)
+        Phone.find(R.string.record).click()
+        Thread.sleep(500)
+        assertEquals(0, Speech.running.get())
+    }
+
     @Test fun keysStayInPlace() {
         focus(page.note)
         fun places() = listOf(R.string.key_space, R.string.key_backspace, R.string.key_switch, R.string.key_new_line, R.string.cancel).map { Phone.find(it).visibleBounds }

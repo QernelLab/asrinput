@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +60,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
@@ -75,6 +79,7 @@ import dev.notune.transcribe.dictation.Dictation
 import dev.notune.transcribe.dictation.Dictation.Finished
 import dev.notune.transcribe.dictation.Dictation.State
 import dev.notune.transcribe.keyboard.KeyboardState.Key
+import dev.notune.transcribe.models.SpokenLanguage
 import dev.notune.transcribe.ui.AppIcon
 import dev.notune.transcribe.ui.AppTheme
 import dev.notune.transcribe.ui.RecordButton
@@ -116,6 +121,7 @@ internal fun Keyboard(
     onInsertPending: () -> Unit,
     onDismissPending: () -> Unit,
     onFix: () -> Unit,
+    onLanguage: (SpokenLanguage) -> Unit,
 ) = AppTheme {
     val dictation by state.dictation.collectAsStateWithLifecycle()
     val now by (dictation?.state ?: idle).collectAsStateWithLifecycle()
@@ -124,6 +130,10 @@ internal fun Keyboard(
     val action by state.enterAction.collectAsStateWithLifecycle()
     val pointed by state.pointed.collectAsStateWithLifecycle()
     val leaving by state.leaving.collectAsStateWithLifecycle()
+    val languages by state.languages.collectAsStateWithLifecycle()
+    val language by state.language.collectAsStateWithLifecycle()
+    val choosing by state.choosing.collectAsStateWithLifecycle()
+    val password by state.password.collectAsStateWithLifecycle()
     val recording = now == State.Recording
     val busy = now == State.Transcribing
 
@@ -134,6 +144,11 @@ internal fun Keyboard(
             Key.RECORD -> onRecord()
             Key.BACKSPACE -> onBackspace()
             Key.SWITCH -> onSwitch()
+            Key.LANGUAGE -> if (!recording && !busy && languages.isNotEmpty()) {
+                // A remote control cannot reach the list, so it goes through the languages.
+                if (state.pointed.value == Key.LANGUAGE) onLanguage(languages[(languages.indexOf(language) + 1) % languages.size])
+                else state.choosing.value = !choosing
+            }
             Key.SPACE -> onSpace()
             Key.ENTER -> onEnter()
         }
@@ -155,9 +170,9 @@ internal fun Keyboard(
     val statusHeight = (48 * limited.fontScale).coerceAtLeast(48f).dp
 
     @Composable
-    fun KeyFor(key: Key, @DrawableRes icon: Int, label: String, modifier: Modifier, enabled: Boolean = true, accent: Boolean = false) =
+    fun KeyFor(key: Key, @DrawableRes icon: Int, label: String, modifier: Modifier, enabled: Boolean = true, accent: Boolean = false, text: String? = null) =
         KeyButton(
-            state, key, icon, label, modifier, enabled, accent, highlighted = pointed == key,
+            state, key, icon, label, text, modifier, enabled, accent, highlighted = pointed == key,
             slide = when (key) {
                 Key.SPACE -> spaceSlide
                 Key.BACKSPACE -> backspaceSlide
@@ -166,8 +181,8 @@ internal fun Keyboard(
         )
 
     @Composable
-    fun Status(modifier: Modifier) = StatusLine(
-        dictation, now, leaving != null, pending, missing, highlighted = pointed == Key.OFFER, onInsertPending, onDismissPending, onFix, modifier,
+    fun Status(modifier: Modifier) = if (choosing && !recording && !busy) LanguageList(languages, language, onLanguage, modifier) else StatusLine(
+        dictation, now, leaving != null, pending, missing, password, highlighted = pointed == Key.OFFER, onInsertPending, onDismissPending, onFix, modifier,
     )
 
     @Composable
@@ -183,6 +198,12 @@ internal fun Keyboard(
         }
         RecordButton(recording, busy, size, onRecord)
     }
+
+    @Composable
+    fun LanguageKey(modifier: Modifier) = KeyFor(
+        Key.LANGUAGE, R.drawable.ic_language, stringResource(R.string.spoken_language) + ": " + language?.name.orEmpty(), modifier,
+        enabled = !recording && !busy, text = language?.short,
+    )
 
     val cancelLabel = stringResource(R.string.cancel)
     val backspaceLabel = stringResource(R.string.key_backspace)
@@ -209,7 +230,10 @@ internal fun Keyboard(
                         }
                         Column(Modifier.weight(0.5f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Status(Modifier.height(statusHeight).fillMaxWidth())
-                            KeyFor(Key.SPACE, R.drawable.ic_space_bar, spaceLabel, Modifier.weight(1f).fillMaxWidth())
+                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LanguageKey(Modifier.size(56.dp, 64.dp))
+                                KeyFor(Key.SPACE, R.drawable.ic_space_bar, spaceLabel, Modifier.weight(1f).fillMaxHeight())
+                            }
                         }
                         Record(88.dp)
                         Column(Modifier.weight(0.16f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -234,6 +258,7 @@ internal fun Keyboard(
                         }
                         Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KeyFor(Key.SWITCH, R.drawable.ic_keyboard, switchLabel, Modifier.size(72.dp, 56.dp))
+                            LanguageKey(Modifier.size(56.dp))
                             KeyFor(Key.SPACE, R.drawable.ic_space_bar, spaceLabel, Modifier.weight(1f).fillMaxHeight())
                             KeyFor(Key.ENTER, enterIcon, enterLabel, Modifier.size(72.dp, 56.dp), accent = true)
                         }
@@ -251,6 +276,7 @@ private fun StatusLine(
     leaving: Boolean,
     pending: String?,
     missing: KeyboardState.Missing?,
+    password: Boolean,
     highlighted: Boolean,
     onInsertPending: () -> Unit,
     onDismissPending: () -> Unit,
@@ -260,6 +286,7 @@ private fun StatusLine(
     when {
         now == State.Recording && dictation != null -> Waveform(dictation.level, active = true, Modifier.widthIn(max = 420.dp).fillMaxSize())
         now == State.Transcribing -> Message(stringResource(if (leaving) R.string.state_leaving else R.string.state_transcribing))
+        password -> Message(stringResource(R.string.no_passwords))
         pending != null -> Offer(
             stringResource(R.string.insert_pending, pending.replace('\n', ' ')), highlighted, onInsertPending, onDismissPending,
         )
@@ -269,6 +296,25 @@ private fun StatusLine(
             Message(message(now.problem) + if (now.canRetry) " " + stringResource(R.string.tap_to_try_again) else "", announce = true)
         now == Finished.Nothing -> Message(stringResource(R.string.nothing_recognized), announce = true)
         else -> Message(stringResource(R.string.tap_to_speak))
+    }
+}
+
+/** In place of the status line, so that no key moves. */
+@Composable
+private fun LanguageList(languages: List<SpokenLanguage>, current: SpokenLanguage?, onChoose: (SpokenLanguage) -> Unit, modifier: Modifier) {
+    val list = rememberLazyListState(languages.indexOf(current).coerceAtLeast(0))
+    LazyRow(modifier, list, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        items(languages) { language ->
+            val chosen = language == current
+            Surface(
+                selected = chosen, onClick = { onChoose(language) }, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
+                color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+            ) {
+                Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Text(language.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -310,6 +356,7 @@ private fun KeyButton(
     key: Key,
     @DrawableRes icon: Int,
     label: String,
+    text: String?,
     modifier: Modifier,
     enabled: Boolean,
     accent: Boolean,
@@ -366,7 +413,9 @@ private fun KeyButton(
         contentColor = if (accent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         border = if (highlighted) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null,
     ) {
-        Box(Modifier.fillMaxSize().indication(interactions, ripple()), contentAlignment = Alignment.Center) { AppIcon(icon) }
+        Box(Modifier.fillMaxSize().indication(interactions, ripple()), contentAlignment = Alignment.Center) {
+            if (text == null) AppIcon(icon) else Text(text, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
     }
 }
 

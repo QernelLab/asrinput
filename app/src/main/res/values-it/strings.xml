@@ -27,6 +27,7 @@
     <string name="problem_model">Il modello vocale non si carica. Scegline un altro nell’app.</string>
     <string name="problem_recognition">Qualcosa è andato storto durante il riconoscimento.</string>
     <string name="tap_to_speak">Tocca per parlare</string>
+    <string name="no_passwords">Le password non si possono dettare</string>
     <string name="tap_to_try_again">Tocca per riprovare.</string>
     <string name="insert_pending">Inserisci: %1$s</string>
     <string name="key_backspace">Cancella</string>

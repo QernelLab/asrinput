@@ -27,6 +27,7 @@
     <string name="problem_model">The speech model does not load. Choose another one in the app.</string>
     <string name="problem_recognition">Something went wrong while recognizing.</string>
     <string name="tap_to_speak">Tap to speak</string>
+    <string name="no_passwords">Passwords cannot be dictated</string>
     <string name="tap_to_try_again">Tap to try again.</string>
     <string name="insert_pending">Insert: %1$s</string>
     <string name="key_backspace">Delete backwards</string>

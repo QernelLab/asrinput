@@ -2,18 +2,29 @@ package dev.notune.transcribe.keyboard
 
 import android.view.KeyEvent
 import dev.notune.transcribe.dictation.Dictation
+import dev.notune.transcribe.models.SpokenLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What the keyboard shows. */
 class KeyboardState {
     enum class Missing { MICROPHONE, MODEL }
 
-    enum class Key { OFFER, CANCEL, RECORD, BACKSPACE, SWITCH, SPACE, ENTER }
+    enum class Key { OFFER, CANCEL, RECORD, BACKSPACE, SWITCH, LANGUAGE, SPACE, ENTER }
 
     val dictation = MutableStateFlow<Dictation?>(null)
     val pending = MutableStateFlow<String?>(null)
     val missing = MutableStateFlow<Missing?>(null)
     val enterAction = MutableStateFlow<Int?>(null)
+
+    /** The languages of all installed models, and the one that is listened for. */
+    val languages = MutableStateFlow<List<SpokenLanguage>>(emptyList())
+    val language = MutableStateFlow<SpokenLanguage?>(null)
+
+    /** Whether the languages are shown to choose from. */
+    val choosing = MutableStateFlow(false)
+
+    /** Whether the field wants a password. Nobody should have to say one aloud. */
+    val password = MutableStateFlow(false)
 
     /** When the user asked for the other keyboard, while the text for this one is still on its way. */
     val leaving = MutableStateFlow<Long?>(null)
@@ -31,6 +42,7 @@ class KeyboardState {
     fun release() {
         releases++
         pointed.value = null
+        choosing.value = false
     }
 
     fun onRemoteKey(code: Int, down: Boolean, repeat: Int): Boolean {
@@ -45,7 +57,7 @@ class KeyboardState {
                 -1 -> Key.RECORD
                 1 -> if (pending.value != null || missing.value != null) Key.OFFER else null
                 0 -> null
-                else -> ROWS[row - 1][column]
+                else -> ROWS[row - 1].let { it.getOrElse(column) { _ -> it.last() } }
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> if (row >= 0) ROWS.getOrNull(row + 1)?.let { it.getOrElse(column) { _ -> it.last() } } else Key.RECORD
             else -> if (isPress) key ?: Key.RECORD else return false
@@ -64,7 +76,7 @@ class KeyboardState {
         val ROWS = listOf(
             listOf(Key.OFFER),
             listOf(Key.CANCEL, Key.RECORD, Key.BACKSPACE),
-            listOf(Key.SWITCH, Key.SPACE, Key.ENTER),
+            listOf(Key.SWITCH, Key.LANGUAGE, Key.SPACE, Key.ENTER),
         )
     }
 }

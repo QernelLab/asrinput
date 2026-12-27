@@ -27,6 +27,7 @@
     <string name="problem_model">Das Sprachmodell lässt sich nicht laden. Wähle in der App ein anderes.</string>
     <string name="problem_recognition">Beim Erkennen ist etwas schiefgegangen.</string>
     <string name="tap_to_speak">Zum Sprechen tippen</string>
+    <string name="no_passwords">Passwörter können nicht diktiert werden</string>
     <string name="tap_to_try_again">Tippe, um es nochmal zu versuchen.</string>
     <string name="insert_pending">Einfügen: %1$s</string>
     <string name="key_backspace">Löschen</string>

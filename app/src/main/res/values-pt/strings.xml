@@ -27,6 +27,7 @@
     <string name="problem_model">O modelo de voz não carrega. Escolha outro no app.</string>
     <string name="problem_recognition">Algo deu errado no reconhecimento.</string>
     <string name="tap_to_speak">Toque para falar</string>
+    <string name="no_passwords">Senhas não podem ser ditadas</string>
     <string name="tap_to_try_again">Toque para tentar de novo.</string>
     <string name="insert_pending">Inserir: %1$s</string>
     <string name="key_backspace">Apagar</string>

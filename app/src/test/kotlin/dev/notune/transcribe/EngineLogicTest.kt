@@ -9,7 +9,11 @@ import dev.notune.transcribe.engine.ModelInfo
 import dev.notune.transcribe.engine.PriorityGate
 import dev.notune.transcribe.engine.Transcript
 import dev.notune.transcribe.models.Catalog
+import android.text.InputType
+import dev.notune.transcribe.keyboard.Editor
+import dev.notune.transcribe.models.InstalledModel
 import dev.notune.transcribe.models.ModelStore
+import dev.notune.transcribe.models.SpokenLanguages
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
@@ -111,6 +115,27 @@ class EngineLogicTest {
         }
         assertEquals("English, Russian, Ukrainian", Catalog.included.title(Locale.ENGLISH))
         assertEquals("every model has its own title", Catalog.models.size, Catalog.models.map { it.title(Locale.ENGLISH) }.toSet().size)
+    }
+
+    @Test fun keyboardOffersTheLanguagesOfAllModels() {
+        fun model(id: String) = Catalog.find(id)!!.let { InstalledModel(it.id, it.title(Locale.ENGLISH), null, 0, 0) to ModelInfo(it.languages) }
+        val simple = SpokenLanguages.list(listOf(model("en-ru-uk.tzf"), model("fa.tzf")), Locale.ENGLISH)
+        assertEquals(listOf("English", "Russian", "Ukrainian", "Persian"), simple.map { it.name })
+        assertEquals(listOf("EN", "RU", "UK", "FA"), simple.map { it.short })
+        assertEquals("fa.tzf", simple.last().modelId)
+        val double = SpokenLanguages.list(listOf(model("en-ru-uk.tzf"), model("en-fa.tzf")), Locale.ENGLISH)
+        assertEquals(listOf("English (English, Russian, Ukrainian)", "Russian", "Ukrainian", "English (English, Persian)", "Persian"), double.map { it.name })
+    }
+
+    @Test fun passwordFieldsAreKnown() {
+        val text = InputType.TYPE_CLASS_TEXT
+        val number = InputType.TYPE_CLASS_NUMBER
+        for (type in listOf(text or InputType.TYPE_TEXT_VARIATION_PASSWORD, text or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, number or InputType.TYPE_NUMBER_VARIATION_PASSWORD)) {
+            assertTrue(Editor.isPassword(type) && Editor.isPassword(type or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        }
+        for (type in listOf(0, text, number, InputType.TYPE_CLASS_PHONE, text or InputType.TYPE_TEXT_VARIATION_URI, text or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, text or InputType.TYPE_TEXT_FLAG_MULTI_LINE)) {
+            assertTrue("$type", !Editor.isPassword(type))
+        }
     }
 
     @Test fun modelFilesKeepTheirNames() {
