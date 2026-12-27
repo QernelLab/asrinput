@@ -3,6 +3,7 @@ package dev.notune.transcribe.models
 import android.content.Context
 import android.os.Debug
 import android.util.Log
+import dev.notune.transcribe.BuildConfig
 import dev.notune.transcribe.audio.AudioDecoder
 import dev.notune.transcribe.dictation.Dictation.Problem
 import dev.notune.transcribe.engine.Engine
@@ -73,9 +74,20 @@ class SpeedTest(private val context: Context, private val engine: Engine, privat
         }
         // The first run also loads the model and fills the caches.
         run(audio)
-        val runs = List(2) { run(audio) }
-        val best = runs.minBy { it.seconds }
-        return best.copy(details = best.details + ", load %.2f s, %d threads, %d MB".format(engine.loadMillis / 1000f, engine.threads, Debug.getPss() / 1024))
+        val best = List(2) { run(audio) }.minBy { it.seconds }
+        val normal = best.details + ", load %.2f s, %d threads, %d MB".format(engine.loadMillis / 1000f, engine.threads, Debug.getPss() / 1024)
+        return best.copy(details = normal + if (BuildConfig.DEBUG) compare(audio) else "")
+    }
+
+    /** Would more cores help on this phone? */
+    private suspend fun compare(audio: FloatArray): String = try {
+        listOf(2, 3, 4).map { count ->
+            engine.use(Engine.Cores(percent = 50, most = count))
+            val result = run(audio)
+            "\n%d threads: %.1f s, %s".format(engine.threads, result.seconds, result.details)
+        }.joinToString("")
+    } finally {
+        engine.use(null)
     }
 
     /** As a dictation does it: a little at a time. */

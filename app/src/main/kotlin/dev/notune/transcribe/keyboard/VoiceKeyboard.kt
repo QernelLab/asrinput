@@ -83,6 +83,8 @@ open class VoiceKeyboard : InputMethodService() {
         if (!restarting) {
             field++
             editor.onNewField()
+        } else {
+            editor.onNewText()
         }
     }
 
@@ -95,7 +97,7 @@ open class VoiceKeyboard : InputMethodService() {
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        editor.onSelectionChanged(newSelStart, newSelEnd)
+        editor.onSelectionChanged(newSelStart, newSelEnd, candidatesEnd)
     }
 
     override fun onWindowShown() {
@@ -119,6 +121,7 @@ open class VoiceKeyboard : InputMethodService() {
         keys.release()
         keys.leaving.value = null  // the text could not be inserted now, so stay to offer it
         editor.endSlide(delete = false)
+        editor.onNewText()
         val dictation = keys.dictation.value ?: return
         if (dictation.state.value == State.Recording && !app.settings.recordWhenHidden.value) dictation.stop()
     }
@@ -150,6 +153,7 @@ open class VoiceKeyboard : InputMethodService() {
         if (keys.missing.value != null) return openApp()
         val dictation = app.dictations.start()
         keys.dictation.value = dictation
+        editor.beginDictation()
         window.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (app.settings.recordWhenHidden.value) {
             // Only possible while the keyboard is visible, so before it is needed.
@@ -159,12 +163,16 @@ open class VoiceKeyboard : InputMethodService() {
         watch(dictation)
     }
 
-    /** Waits for the text and puts it into the field in which the dictation began. */
+    /** Puts the text into the field in which the dictation began, while it is spoken and at the end. */
     private fun watch(dictation: Dictation) {
         val target = field
         watching?.cancel()
         watching = scope.launch {
+            val writing = launch {
+                dictation.words.collect { if (shown && field == target) editor.showDictation(it) }
+            }
             val result = dictation.await()
+            writing.cancel()
             // The second tap of a double tap must not land on the other keyboard.
             keys.leaving.value?.let { delay(it + DOUBLE_TAP - SystemClock.uptimeMillis()) }
             onDictationOver()
@@ -175,16 +183,26 @@ open class VoiceKeyboard : InputMethodService() {
                     val sameField = shown && field == target
                     // The other keyboard would replace a selected text with the first letter typed.
                     val select = app.settings.selectInsertedText.value && !leaving
-                    if (!sameField || !editor.insert(result.text, select)) {
-                        app.pendingText.add(result.text)  // and stay, because it is offered here
+                    if (!sameField || !editor.finishDictation(result.text, select)) {
+                        keep(result.text)  // and stay, because it is offered here
                     } else if (leaving) {
                         switchAway()
                     }
                 }
-                Finished.Nothing -> if (leaving) switchAway()
-                Finished.Cancelled, is Finished.Failed -> Unit
+                Finished.Nothing -> {
+                    if (shown && field == target) editor.live.remove()
+                    if (leaving) switchAway()
+                }
+                Finished.Cancelled -> Unit
+                is Finished.Failed -> editor.live.settle()
             }
         }
+    }
+
+    /** Offers the part of the text that is not in a field yet. */
+    private fun keep(text: String) {
+        editor.live.settle()
+        editor.live.rest(text).let { if (it.isNotEmpty()) app.pendingText.add(it) }
     }
 
     private fun onDictationOver() {
@@ -193,6 +211,11 @@ open class VoiceKeyboard : InputMethodService() {
     }
 
     private fun onCancel() {
+        if (watching?.isActive == true) {
+            watching?.cancel()
+            onDictationOver()
+            editor.live.remove()
+        }
         keys.dictation.value?.cancel()
         keys.dictation.value = null
         keys.leaving.value = null
@@ -214,9 +237,7 @@ open class VoiceKeyboard : InputMethodService() {
             return
         }
         if (now - asked < DOUBLE_TAP) {
-            watching?.cancel()
             onCancel()
-            onDictationOver()
         }
         keys.leaving.value = null
         switchAway()
@@ -285,10 +306,11 @@ open class VoiceKeyboard : InputMethodService() {
         val dictation = keys.dictation.value
         if (dictation != null && watching?.isActive == true) {
             val app = app
+            val live = editor.live.apply { settle() }
             if (dictation.state.value == State.Recording) dictation.stop()
             DictationService.start(app, recording = false)  // Android soon freezes apps without one
             app.scope.launch(Dispatchers.Main) {
-                (dictation.await() as? Finished.Text)?.let { app.pendingText.add(it.text) }
+                (dictation.await() as? Finished.Text)?.let { live.rest(it.text) }?.let { if (it.isNotEmpty()) app.pendingText.add(it) }
                 DictationService.stop()
             }
         }

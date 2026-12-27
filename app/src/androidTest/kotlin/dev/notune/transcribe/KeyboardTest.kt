@@ -169,10 +169,12 @@ class KeyboardTest {
         focus(page.send)
         Phone.find(R.string.stop_recording).click()
         Phone.waitUntil("text is offered", 30) { Phone.app.pendingText.text.value != null }
-        assertEquals("", content(page.note))
+        // The words that were already there stay; the others are offered.
+        val rest = Phone.app.pendingText.text.value
         assertEquals("", content(page.send))
+        assertEquals(Speech.words, Speech.plain(content(page.note) + " " + rest))
         Phone.find(Phone.text(R.string.insert_pending).substringBefore("%")).click()
-        waitForWords(page.send)
+        Phone.waitUntil("text inserted") { content(page.send) == rest }
         assertEquals(null, Phone.app.pendingText.text.value)
     }
 
@@ -184,10 +186,10 @@ class KeyboardTest {
         Phone.device.pressBack()
         Phone.waitUntil("recording ended", 3) { Speech.running.get() == 0 }
         Phone.waitUntil("text is kept", 30) { Phone.app.pendingText.text.value != null }
-        assertEquals("", content(page.note))
         focus(page.note)
         Phone.find(Phone.text(R.string.insert_pending).substringBefore("%")).click()
         waitForWords(page.note)
+        assertEquals(Speech.words, Speech.plain(content(page.note)))
     }
 
     @Test fun recordsOnWhenHiddenIfWanted() {
@@ -254,6 +256,19 @@ class KeyboardTest {
         Phone.onMain { page.note.selectAll() }
         dictate()  // what the user selects is replaced
         waitForWords(page.note, 1)
+    }
+
+    @Test fun wordsAppearWhileSpeaking() {
+        focus(page.note)
+        set(page.note, "Before")
+        Phone.find(R.string.record).click()
+        Phone.waitUntil("words before the end: ${content(page.note)}", 20) { "fellow" in content(page.note) }
+        assertEquals(1, Speech.running.get())
+        Phone.find(R.string.key_new_line).click()  // what stands there stays, and is not written again
+        Thread.sleep(3000)
+        Phone.find(R.string.stop_recording).click()
+        waitOrNothing()
+        assertEquals("before " + Speech.words, Speech.plain(content(page.note).replace('\n', ' ')))
     }
 
     @Test fun cancelThrowsAway() {

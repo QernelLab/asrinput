@@ -67,8 +67,11 @@ class Dictation(
     private val _heardSpeech = MutableStateFlow(false)
     val heardSpeech: StateFlow<Boolean> = _heardSpeech
 
-    private val _textSoFar = MutableStateFlow("")
-    val textSoFar: StateFlow<String> = _textSoFar
+    /** The text so far. It begins with [fixed], which no longer changes. */
+    data class Words(val fixed: String, val text: String)
+
+    private val _words = MutableStateFlow(Words("", ""))
+    val words: StateFlow<Words> = _words
 
     private val frames = Channel<ShortArray>(Channel.UNLIMITED)
     private val recording = Recording()  // everything whose words may still change
@@ -142,7 +145,7 @@ class Dictation(
         try {
             val leveler = Leveler()
             var done = start  // samples that the session has heard
-            var words = ""
+            var heard = ""
             var lastWordAt = start
             while (true) {
                 // What is already there goes first: all of it after a failure, or when the phone is behind.
@@ -156,18 +159,19 @@ class Dictation(
                 session.push(sound)
                 done = end
 
-                _textSoFar.value = TextJoiner.join(listOf(earlier, session.transcript.text))
+                val text = TextJoiner.join(listOf(earlier, session.transcript.text))
+                _words.value = Words(TextJoiner.join(listOf(earlier, session.transcript.fixed)), text)
                 val settled = start + (session.transcript.fixedUntil * Engine.SAMPLE_RATE).toLong()
                 // Silence is not worth keeping, but a word may have begun that is not recognized yet.
                 val quiet = if (session.transcript.open.isEmpty()) done - KEPT_SAMPLES else 0
                 recording.dropBefore(maxOf(settled, quiet).coerceAtMost(done))
-                val now = _textSoFar.value.filter(Char::isLetterOrDigit)  // punctuation comes later, in the pause
-                if (now != words) {
-                    words = now
+                val now = text.filter(Char::isLetterOrDigit)  // punctuation comes later, in the pause
+                if (now != heard) {
+                    heard = now
                     lastWordAt = done
                 }
-                if (words.isNotEmpty()) _heardSpeech.value = true
-                val limit = if (words.isNotEmpty()) options.stopAfterSilence else options.giveUpAfter
+                if (heard.isNotEmpty()) _heardSpeech.value = true
+                val limit = if (heard.isNotEmpty()) options.stopAfterSilence else options.giveUpAfter
                 if (limit != null && (done - lastWordAt).toFloat() / Engine.SAMPLE_RATE >= limit) stop()
             }
             session.finish()

@@ -56,9 +56,10 @@ void fail(JNIEnv *env, const char *reason) {
 
 #define NATIVE(result, name) extern "C" JNIEXPORT result JNICALL Java_dev_notune_transcribe_engine_Native_##name
 
-// Keeps the calling thread, and those that tinyasr starts from it, on the fastest cores.
+// Keeps the calling thread, and those that tinyasr starts from it, on the cores
+// with at least this share of the power of the fastest one.
 // Every step waits for its slowest thread. Returns how many cores that are, or 0 when the phone does not tell.
-NATIVE(jint, pinToFastCores)(JNIEnv *, jobject) {
+NATIVE(jint, pinToCores)(JNIEnv *, jobject, jint percent) {
     int capacity[CPU_SETSIZE], count = 0, highest = 0, fast = 0;
     for (; count < CPU_SETSIZE; count++) {
         char path[64];
@@ -72,7 +73,7 @@ NATIVE(jint, pinToFastCores)(JNIEnv *, jobject) {
     cpu_set_t cores;
     CPU_ZERO(&cores);
     for (int i = 0; i < count; i++) {
-        if (highest > 0 && capacity[i] * 10 >= highest * 9) {
+        if (highest > 0 && capacity[i] * 100 >= highest * percent) {
             CPU_SET(i, &cores);
             fast++;
         }

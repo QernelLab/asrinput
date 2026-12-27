@@ -6,8 +6,8 @@ internal object Native {
         System.loadLibrary("asrinput")
     }
 
-    /** Keeps this thread on the fastest cores and returns their number, or 0 when it is unknown. */
-    external fun pinToFastCores(): Int
+    /** Keeps this thread on the cores with at least [percent] of the power of the fastest one. Returns their number, or 0 when it is unknown. */
+    external fun pinToCores(percent: Int): Int
 
     /** Throws an IOException with the reason when the files are no good. */
     external fun open(path: String, vad: String, threads: Int): Long

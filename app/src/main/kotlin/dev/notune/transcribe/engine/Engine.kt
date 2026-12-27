@@ -47,7 +47,6 @@ class Engine(
     // Only the engine thread uses these.
     private var loaded: Loaded? = null
     private var sessions = 0
-    private val fastCores by lazy { Native.pinToFastCores() }
 
     @Volatile private var unloadJob: Job? = null
 
@@ -62,6 +61,17 @@ class Engine(
         private set
     @Volatile var threads = 0
         private set
+
+    /** Which cores to use: those with this share of the power of the fastest one, and at most so many. */
+    data class Cores(val percent: Int, val most: Int)
+
+    @Volatile private var cores = FASTEST
+
+    /** For comparisons. Takes effect at the next recognition; null goes back to normal. */
+    fun use(cores: Cores?) {
+        this.cores = cores ?: FASTEST
+        releaseMemory()
+    }
 
     fun dismissProblem() {
         _problem.value = null
@@ -190,12 +200,13 @@ class Engine(
         try {
             val file = model.file ?: Unpacked.file(context, Unpacked.MODEL)
             val vad = Unpacked.file(context, Unpacked.VAD)
-            threads = fastCores.coerceAtLeast(1)
+            val found = Native.pinToCores(cores.percent)
+            threads = found.coerceIn(1, cores.most)
             val start = SystemClock.elapsedRealtime()
             // Should the process die in here, the next start knows which model to avoid.
             val handle = models.guardLoading(model) { Native.open(file.path, vad.path, threads) }
             loadMillis = SystemClock.elapsedRealtime() - start
-            Log.i(TAG, "model loaded in $loadMillis ms, $threads threads, $fastCores fast cores")
+            Log.i(TAG, "model loaded in $loadMillis ms, $threads threads on $found cores")
             return Loaded(model, handle, ModelInfo.parse(Native.languages(handle))).also { loaded = it }
         } catch (e: Exception) {
             Log.e(TAG, "${model.title}: ${e.message}")
@@ -213,6 +224,7 @@ class Engine(
     companion object {
         const val SAMPLE_RATE = 16_000
         private const val TAG = "OfflineVoice"
+        private val FASTEST = Cores(90, 8)  // as tinyasr recommends
         private const val IDLE_MILLIS = 5 * 60_000L
 
         private fun phoneLanguages(): List<String> {

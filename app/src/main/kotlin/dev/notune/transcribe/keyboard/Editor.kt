@@ -5,6 +5,8 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
+import dev.notune.transcribe.dictation.Dictation
 import dev.notune.transcribe.engine.TextJoiner
 import kotlin.math.abs
 
@@ -20,7 +22,60 @@ internal class Editor(private val service: InputMethodService) {
     /** Whether the field has told that selection. Browsers first tell where the cursor was before it. */
     private var ownSelectionSeen = false
 
-    fun onSelectionChanged(start: Int, end: Int) {
+    /** The dictation that is being written, or the last one. */
+    var live = LiveText(Connection())
+        private set
+
+    private inner class Connection : LiveText.Field {
+        private val connection get() = service.currentInputConnection
+        override fun before(count: Int) = connection?.getTextBeforeCursor(count, 0)
+        override fun after(count: Int) = connection?.getTextAfterCursor(count, 0)
+        override fun compose(text: String) = connection?.setComposingText(text, 1) == true
+        override fun commit(text: String) = connection?.commitText(text, 1) == true
+        override fun finishComposing() { connection?.finishComposingText() }
+        override fun delete(count: Int) { connection?.deleteSurroundingText(count, 0) }
+    }
+
+    fun beginDictation() {
+        live.settle()
+        live = LiveText(Connection())
+    }
+
+    /** Shows the words of the running dictation. */
+    fun showDictation(words: Dictation.Words) {
+        if (words.text.isEmpty() || slide != null) return
+        val connection = service.currentInputConnection ?: return
+        // Terminals and the like take text but do not let it change.
+        if (service.currentInputEditorInfo?.inputType == InputType.TYPE_NULL) return
+        batch(connection) {
+            releaseSelection()
+            // The user can still cancel, so a selected text is not replaced before the end.
+            if (live.composing || connection.getSelectedText(0).isNullOrEmpty()) live.show(words)
+        }
+    }
+
+    /** Writes what is still missing. Returns false when there is no field to take it. */
+    fun finishDictation(text: String, select: Boolean): Boolean {
+        val connection = service.currentInputConnection ?: return false
+        return batch(connection) {
+            releaseSelection()
+            live.finish(text).also { if (it && select) select(connection, live.written.length) }
+        }
+    }
+
+    private fun <T> batch(connection: InputConnection, work: () -> T): T {
+        connection.beginBatchEdit()
+        try {
+            return work()
+        } finally {
+            connection.endBatchEdit()
+        }
+    }
+
+    /** [composingEnd] is -1 when the field has no composing text or does not tell. */
+    fun onSelectionChanged(start: Int, end: Int, composingEnd: Int) {
+        // The cursor always follows the composing text, unless the user puts it elsewhere.
+        if (live.composing && composingEnd >= 0 && (start != end || end != composingEnd)) live.settle()
         val own = ownSelection ?: return
         if (own.first == start && own.last == end) {
             ownSelectionSeen = true
@@ -29,7 +84,11 @@ internal class Editor(private val service: InputMethodService) {
         }
     }
 
+    /** Also when an app sets its text anew, for example after sending a message. */
+    fun onNewText() = live.settle()
+
     fun onNewField() {
+        live.settle()
         ownSelection = null
         slide = null
     }
@@ -37,26 +96,25 @@ internal class Editor(private val service: InputMethodService) {
     /** Inserts dictated [text] with fitting spaces. Returns false when there is no field to take it. */
     fun insert(text: String, select: Boolean): Boolean {
         val connection = service.currentInputConnection ?: return false
-        connection.beginBatchEdit()
-        try {
+        return batch(connection) {
+            live.settle()
             releaseSelection()
             connection.finishComposingText()
             val fitted = TextJoiner.fit(connection.getTextBeforeCursor(64, 0), text, connection.getTextAfterCursor(16, 0))
-            if (!connection.commitText(fitted, 1)) return false
-            if (select) {
-                val field = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return true
-                val end = field.startOffset + field.selectionEnd
-                val start = end - fitted.length
-                if (start >= 0) {
-                    ownSelection = IntRange(start, end)
-                    ownSelectionSeen = false
-                    if (!connection.setSelection(start, end)) ownSelection = null
-                }
-            }
-            return true
-        } finally {
-            connection.endBatchEdit()
+            connection.commitText(fitted, 1).also { if (it && select) select(connection, fitted.length) }
         }
+    }
+
+    /** Selects the last [length] characters before the cursor. */
+    private fun select(connection: InputConnection, length: Int) {
+        if (length == 0) return
+        val field = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return
+        val end = field.startOffset + field.selectionEnd
+        val start = end - length
+        if (start < 0) return
+        ownSelection = IntRange(start, end)
+        ownSelectionSeen = false
+        if (!connection.setSelection(start, end)) ownSelection = null
     }
 
     /** Typing must not replace text that is selected only for a quick undo or by a finger that still slides. */
@@ -71,12 +129,14 @@ internal class Editor(private val service: InputMethodService) {
     }
 
     fun space() {
+        live.settle()
         releaseSelection()
         service.currentInputConnection?.commitText(" ", 1)
     }
 
     /** Deletes the selection or one character, just like the key of a real keyboard. */
     fun backspace() {
+        live.settle()
         endSlide(delete = false)
         ownSelection = null
         service.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
@@ -85,6 +145,7 @@ internal class Editor(private val service: InputMethodService) {
     /** A finger begins to slide. Until it is lifted, it works on the text as it is now. */
     fun beginSlide() {
         slide = null
+        live.settle()
         val connection = service.currentInputConnection ?: return
         connection.finishComposingText()
         val before = connection.getTextBeforeCursor(SLIDE_REACH, 0)?.toString() ?: return
@@ -142,6 +203,7 @@ internal class Editor(private val service: InputMethodService) {
 
     /** Sends, searches or goes on where the field expects it, and starts a new line elsewhere. */
     fun enter() {
+        live.settle()
         releaseSelection()
         val connection = service.currentInputConnection ?: return
         val info = service.currentInputEditorInfo
