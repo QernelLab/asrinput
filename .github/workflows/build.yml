@@ -1,6 +1,7 @@
 name: Build
 
-# Every push is built and tested. Releases are made with tools/release.sh.
+# Every push is built and tested. From main, the signed APK then goes to the GitHub releases,
+# see docs/releasing.md. Files for Google Play are made with tools/release.sh.
 on:
   push:
     branches: [main]
@@ -33,3 +34,95 @@ jobs:
         with:
           name: debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main'  # never for pull requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release  # has the signing key, and is only open to main
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTUP_TOOLCHAIN: 1.101.0  # as in docker/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+      - name: Rust for Android
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-linux-android,x86_64-linux-android
+      - name: Fetch the speech model
+        run: tools/fetch_model.sh
+      - name: Build, sign and check
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.STORE_PASS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          for name in KEYSTORE_BASE64 STORE_PASS KEY_PASS KEY_ALIAS; do
+            [ -n "${!name}" ] || { echo "::error::The secret $name is missing, see docs/releasing.md"; exit 1; }
+          done
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          (umask 077; base64 --decode <<< "$KEYSTORE_BASE64" > "$KEYSTORE_FILE")
+          unset KEYSTORE_BASE64
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease
+
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
+          key=$(keytool -list -v -keystore "$KEYSTORE_FILE" -storepass:env STORE_PASS -alias "$KEY_ALIAS" \
+            | sed -n 's/.*SHA256: //p' | tr -d : | tr A-F a-f)
+          [ -n "$key" ] || { echo "::error::Cannot read the certificate of the key"; exit 1; }
+          certs=$("$tools/apksigner" verify --print-certs "$apk")
+          grep -q "SHA-256 digest: $key" <<< "$certs" || { echo "::error::Signed with another key"; exit 1; }
+          "$tools/zipalign" -c -P 16 4 "$apk"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(sed -n 's/^app.versionName=//p' gradle.properties)
+          code=$(sed -n 's/^app.versionCode=//p' gradle.properties)
+          apk=app/build/outputs/apk/release/app-release.apk
+
+          # A version that has no release yet gets one, which stays.
+          if ! gh release view "v$version" > /dev/null 2>&1; then
+            mkdir -p out/version
+            cp "$apk" "out/version/qernel-voice-$version.apk"
+            (cd out/version && sha256sum ./*.apk > SHA256SUMS)
+            gh release create "v$version" out/version/* --target "$GITHUB_SHA" --title "Qernel Voice $version" \
+              --notes-file "fastlane/metadata/android/en-US/changelogs/$code.txt"
+          fi
+
+          # The pre-release "latest" always has the newest build, under the same file name.
+          mkdir -p out/latest
+          cp "$apk" out/latest/qernel-voice-latest.apk
+          (cd out/latest && sha256sum ./*.apk > SHA256SUMS)
+          title="Latest build ($version, ${GITHUB_SHA::7})"
+          notes="Built from $GITHUB_SHA on main. It can have unfinished changes."
+          if gh release view latest > /dev/null 2>&1; then
+            # Runs can finish in another order than the pushes.
+            if [ "$(gh api "repos/$GH_REPO/compare/latest...$GITHUB_SHA" --jq .status)" = behind ]; then
+              echo "A newer build is already published."
+              exit 0
+            fi
+            gh release upload latest out/latest/* --clobber
+            gh api --silent -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true
+            gh release edit latest --prerelease --title "$title" --notes "$notes"
+          else
+            gh release create latest out/latest/* --prerelease --target "$GITHUB_SHA" --title "$title" --notes "$notes"
+          fi
