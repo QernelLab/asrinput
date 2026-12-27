@@ -28,21 +28,17 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
-import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import dev.notune.transcribe.R
 import dev.notune.transcribe.app
 import kotlinx.coroutines.launch
 
-/** The app itself: setup, models, settings, files and subtitles. */
+/** The app itself: setup, models and settings. */
 class MainActivity : ComponentActivity() {
     private var stack by mutableStateOf(listOf(SCREEN_HOME))
     var setup by mutableStateOf<Setup?>(null)
         private set
-
-    /** A file that waits for the user to give up the one in progress. */
-    var waitingFile by mutableStateOf<Uri?>(null)
 
     private val askForMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         setup = Setup.check(this)
@@ -71,8 +67,6 @@ class MainActivity : ComponentActivity() {
                                 SCREEN_HELP -> HelpScreen(this@MainActivity)
                                 SCREEN_ABOUT -> AboutScreen(this@MainActivity)
                                 SCREEN_LICENSES -> LicensesScreen(this@MainActivity)
-                                SCREEN_FILE -> FileScreen(this@MainActivity)
-                                SCREEN_SUBTITLES -> SubtitlesScreen(this@MainActivity)
                                 else -> HomeScreen(this@MainActivity)
                             }
                         }
@@ -95,8 +89,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let(::openFile)
-            Intent.ACTION_VIEW -> intent.data?.let { if (hasSound(intent.resolveType(this))) openFile(it) else openModel(it) }
+            Intent.ACTION_VIEW -> intent.data?.let(::openModel)
             else -> intent.getStringExtra(EXTRA_SCREEN)?.let { if (it in SCREENS) stack = listOf(SCREEN_HOME, it).distinct() }
         }
         if (intent.getBooleanExtra(EXTRA_ASK_MICROPHONE, false)) allowMicrophone()
@@ -136,24 +129,14 @@ class MainActivity : ComponentActivity() {
         setup = Setup.check(this)
     }
 
-    /** Everything else that Android hands over is meant to be a model, see the manifest. */
-    private fun hasSound(type: String?) =
-        type != null && (type.startsWith("audio/") || type.startsWith("video/") || type == "application/ogg")
-
     private fun openModel(source: Uri) {
         open(SCREEN_MODELS)
         app.modelImport.start(source)
     }
 
-    fun openFile(source: Uri) {
-        open(SCREEN_FILE)
-        if (app.files.transcript.value?.running == true) waitingFile = source else transcribe(source)
-    }
-
-    fun transcribe(source: Uri) {
-        waitingFile = null
+    /** For the notification with the stop button while the voice keyboard is hidden. */
+    fun allowNotifications() {
         if (Build.VERSION.SDK_INT >= 33) askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        app.files.start(source)
     }
 
     fun allowMicrophone() = askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
@@ -181,9 +164,7 @@ class MainActivity : ComponentActivity() {
         const val SCREEN_HELP = "help"
         const val SCREEN_ABOUT = "about"
         const val SCREEN_LICENSES = "licenses"
-        const val SCREEN_FILE = "file"
-        const val SCREEN_SUBTITLES = "subtitles"
-        private val SCREENS = setOf(SCREEN_HOME, SCREEN_MODELS, SCREEN_SETTINGS, SCREEN_HELP, SCREEN_ABOUT, SCREEN_LICENSES, SCREEN_FILE, SCREEN_SUBTITLES)
+        private val SCREENS = setOf(SCREEN_HOME, SCREEN_MODELS, SCREEN_SETTINGS, SCREEN_HELP, SCREEN_ABOUT, SCREEN_LICENSES)
         private const val STACK = "stack"
 
         /** Whether the user sees the app right now. */

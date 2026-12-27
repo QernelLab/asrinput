@@ -3,10 +3,10 @@ package dev.notune.transcribe.models
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import dev.notune.transcribe.audio.AudioDecoder
 import dev.notune.transcribe.dictation.Dictation.Problem
 import dev.notune.transcribe.engine.Engine
 import dev.notune.transcribe.engine.EngineException
-import dev.notune.transcribe.files.AudioDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

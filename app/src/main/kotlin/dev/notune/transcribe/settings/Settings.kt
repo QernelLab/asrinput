@@ -32,18 +32,9 @@ class Settings(context: Context) {
     val pauseOtherAudio = switch("pause_other_audio", true)
     val recordWhenHidden = switch("record_when_hidden", false)
     val selectInsertedText = switch("select_inserted_text", false)
-    val translate = switch("translate", false)
-
-    /** The user does not want this app to be the default for voice input. */
-    val defaultSkipped = switch("default_skipped", false)
 
     /** A language code, or [LanguageChoice.AUTOMATIC]. */
     val language = Value({ getString("language", null) ?: LanguageChoice.AUTOMATIC }, { putString("language", it) })
-
-    val subtitleLines = Value(
-        { getInt("subtitle_lines", 2).coerceIn(SUBTITLE_LINES) },
-        { putInt("subtitle_lines", it.coerceIn(SUBTITLE_LINES)) },
-    )
 
     val theme = Value(
         { Theme.entries.firstOrNull { it.name == getString("theme", null) } ?: Theme.SYSTEM },
@@ -51,8 +42,4 @@ class Settings(context: Context) {
     )
 
     enum class Theme { SYSTEM, LIGHT, DARK }
-
-    companion object {
-        val SUBTITLE_LINES = 1..6
-    }
 }

@@ -2,9 +2,6 @@ package dev.notune.transcribe.ui
 
 import android.content.Intent
 import android.provider.Settings
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,11 +46,6 @@ fun HomeScreen(activity: MainActivity) {
     val pending by app.pendingText.text.collectAsStateWithLifecycle()
     val models by app.models.models.collectAsStateWithLifecycle()
     val selected by app.models.selectedId.collectAsStateWithLifecycle()
-    var tried by rememberSaveable { mutableStateOf<String?>(null) }
-    val panel = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        tried = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        activity.refresh()
-    }
 
     ScrollScreen(
         stringResource(R.string.app_name),
@@ -70,14 +63,8 @@ fun HomeScreen(activity: MainActivity) {
             }
         }
 
-        if (setup != null) StatusCard(activity, setup, onTry = { panel.launch(Setup.panel(activity)) })
+        if (setup != null) StatusCard(activity, setup)
 
-        tried?.let { text ->
-            TextCard(stringResource(R.string.you_said), text) {
-                TextButton({ Clipboard.copy(activity, text) }) { Text(stringResource(R.string.copy)) }
-                TextButton({ tried = null }) { Text(stringResource(R.string.close)) }
-            }
-        }
         pending?.let { text ->
             TextCard(stringResource(R.string.pending_title), text) {
                 TextButton({ if (Clipboard.copy(activity, text)) app.pendingText.take() }) { Text(stringResource(R.string.copy)) }
@@ -91,18 +78,6 @@ fun HomeScreen(activity: MainActivity) {
                 icon = R.drawable.ic_keyboard,
                 supporting = stringResource(if (setup?.keyboardOn == true) R.string.voice_keyboard_on else R.string.voice_keyboard_off),
                 onClick = { activity.openSystem(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
-            )
-            ListRow(
-                stringResource(R.string.subtitles),
-                icon = R.drawable.ic_subtitles,
-                supporting = stringResource(R.string.subtitles_short),
-                onClick = { activity.open(MainActivity.SCREEN_SUBTITLES) },
-            )
-            ListRow(
-                stringResource(R.string.file),
-                icon = R.drawable.ic_audio_file,
-                supporting = stringResource(R.string.file_short),
-                onClick = { activity.open(MainActivity.SCREEN_FILE) },
             )
         }
         SectionCard {
@@ -124,14 +99,15 @@ fun HomeScreen(activity: MainActivity) {
     }
 }
 
-/** Says at a glance whether voice input works, or what to do next. */
+/** Says at a glance whether voice typing works, or what to do next. */
 @Composable
-private fun StatusCard(activity: MainActivity, setup: Setup, onTry: () -> Unit) {
+private fun StatusCard(activity: MainActivity, setup: Setup) {
     val color = MaterialTheme.colorScheme.primaryContainer
     val onColor = MaterialTheme.colorScheme.onPrimaryContainer
     when (setup.missing.firstOrNull()) {
-        null -> Card(R.drawable.ic_check, stringResource(R.string.ready_title), stringResource(R.string.ready_text), color, onColor) {
-            IconTextButton(stringResource(R.string.try_it), R.drawable.ic_mic, onTry)
+        null -> Card(R.drawable.ic_check, stringResource(R.string.ready_title), stringResource(R.string.voice_keyboard_on), color, onColor) {
+            var text by rememberSaveable { mutableStateOf("") }
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.try_it)) })
         }
         SetupStep.MICROPHONE -> Card(R.drawable.ic_mic, stringResource(R.string.step_microphone), stringResource(R.string.step_microphone_text), color, onColor) {
             IconTextButton(stringResource(R.string.allow_microphone), R.drawable.ic_mic, activity::allowMicrophone)
@@ -139,34 +115,15 @@ private fun StatusCard(activity: MainActivity, setup: Setup, onTry: () -> Unit) 
         SetupStep.MODEL -> Card(R.drawable.ic_memory, stringResource(R.string.step_model), stringResource(R.string.step_model_text), color, onColor) {
             IconTextButton(stringResource(R.string.add_model), R.drawable.ic_add, { activity.open(MainActivity.SCREEN_MODELS) })
         }
-        SetupStep.DEFAULT -> {
-            val other = setup.otherDefault
-            val name = other?.let { appName(activity, it) }
-            Card(
-                R.drawable.ic_mic, stringResource(R.string.step_default),
-                if (name != null) stringResource(R.string.step_default_other, name) else stringResource(R.string.step_default_text), color, onColor,
-            ) {
-                if (other != null) {
-                    IconTextButton(stringResource(R.string.open_app_info, name!!), R.drawable.ic_open_in_new, { activity.openAppSettings(other) })
-                } else {
-                    // Android itself asks which app to use, now and for good.
-                    IconTextButton(stringResource(R.string.choose_app), R.drawable.ic_check, {
-                        activity.openSystem(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH))
-                    })
-                }
-                TextButton(onTry) { Text(stringResource(R.string.try_it), color = onColor) }
-                TextButton({
-                    activity.app.settings.defaultSkipped.value = true
-                    activity.refresh()
-                }) { Text(stringResource(R.string.not_now), color = onColor) }
-            }
+        SetupStep.KEYBOARD -> Card(
+            R.drawable.ic_keyboard, stringResource(R.string.voice_keyboard_turn_on), stringResource(R.string.voice_keyboard_off), color, onColor,
+        ) {
+            IconTextButton(stringResource(R.string.settings), R.drawable.ic_settings, {
+                activity.openSystem(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            })
         }
     }
 }
-
-private fun appName(activity: MainActivity, packageName: String): String = runCatching {
-    activity.packageManager.run { getApplicationLabel(getApplicationInfo(packageName, 0)).toString() }
-}.getOrDefault(packageName)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

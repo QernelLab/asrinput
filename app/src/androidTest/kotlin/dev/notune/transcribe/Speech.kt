@@ -1,7 +1,7 @@
 package dev.notune.transcribe
 
 import dev.notune.transcribe.audio.AudioInput
-import dev.notune.transcribe.files.AudioDecoder
+import dev.notune.transcribe.audio.AudioDecoder
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 

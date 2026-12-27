@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The recording and recognition behind panel, keyboard and service. */
+/** The recording and recognition behind the keyboard. */
 class DictationTest {
     @Before fun reset() = Phone.reset()
 

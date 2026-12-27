@@ -4,13 +4,9 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Libraries may ask for these; the app stays offline whatever they want. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
@@ -20,11 +16,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <queries>
-        <!-- Which app answers voice input now. -->
-        <intent>
-            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-        </intent>
-        <!-- Whether a keyboard asked for the text. -->
+        <!-- The other keyboards, to switch back to one of them. -->
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
@@ -49,21 +41,6 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter android:label="@string/file_share_label">
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="audio/*" />
-                <data android:mimeType="video/*" />
-                <data android:mimeType="application/ogg" />
-            </intent-filter>
-            <intent-filter android:label="@string/file_share_label">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" />
-                <data android:mimeType="audio/*" />
-                <data android:mimeType="video/*" />
-                <data android:mimeType="application/ogg" />
-            </intent-filter>
             <!-- Model files. Android does not know their type, so most apps hand them over as bytes. -->
             <intent-filter android:label="@string/model_open_label">
                 <action android:name="android.intent.action.VIEW" />
@@ -87,26 +64,7 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Voice input for other apps: slides up over them. -->
-        <activity
-            android:name=".panel.PanelActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:theme="@style/Theme.App.Panel"
-            android:windowSoftInputMode="stateAlwaysHidden|adjustNothing" />
-        <!-- The name before version 1.0. Android remembers it when the user has chosen "Always". -->
-        <activity-alias
-            android:name=".RecognizeActivity"
-            android:exported="true"
-            android:targetActivity=".panel.PanelActivity">
-            <intent-filter>
-                <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity-alias>
-
-        <!-- These two names must stay as well, see KnownNames.kt. -->
+        <!-- The voice keyboard, see KnownNames.kt. -->
         <service
             android:name=".RustInputMethodService"
             android:exported="true"
@@ -119,30 +77,9 @@
         </service>
 
         <service
-            android:name=".VoiceRecognitionService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.RECORD_AUDIO">
-            <intent-filter>
-                <action android:name="android.speech.RecognitionService" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <meta-data android:name="android.speech" android:resource="@xml/recognition_service" />
-        </service>
-
-        <service
             android:name=".dictation.DictationService"
             android:exported="false"
             android:foregroundServiceType="microphone|shortService" />
-        <service
-            android:name=".files.FileService"
-            android:exported="false"
-            android:foregroundServiceType="mediaProcessing|dataSync" />
-        <service
-            android:name=".subtitles.SubtitleService"
-            android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
-
         <!-- In a process of its own: a broken model cannot harm the app. -->
         <service
             android:name=".models.ModelCheckService"

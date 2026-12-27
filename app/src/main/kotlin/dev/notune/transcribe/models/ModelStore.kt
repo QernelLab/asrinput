@@ -58,16 +58,6 @@ class ModelStore(private val context: Context) {
         return _models.value.first { it.file == target }
     }
 
-    /** Moves the models of an older version here and keeps its choice. */
-    fun adopt(from: File, chosen: String?) {
-        for (file in from.listFiles { file -> file.name.endsWith(SUFFIX, ignoreCase = true) }.orEmpty()) {
-            val target = File(folder, idFor(file.name))
-            if (!target.exists()) file.renameTo(target)
-        }
-        refresh()
-        if (chosen != null && find(chosen) != null) select(idFor(chosen))
-    }
-
     fun delete(model: InstalledModel) {
         model.file?.delete()
         refresh()

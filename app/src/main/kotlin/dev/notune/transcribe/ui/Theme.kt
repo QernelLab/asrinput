@@ -98,7 +98,7 @@ fun isAppDark(): Boolean {
     }
 }
 
-/** The look of every screen, the panel, the keyboard and the subtitles. */
+/** The look of every screen and the keyboard. */
 @Composable
 fun AppTheme(dark: Boolean = isAppDark(), content: @Composable () -> Unit) {
     val context = LocalContext.current

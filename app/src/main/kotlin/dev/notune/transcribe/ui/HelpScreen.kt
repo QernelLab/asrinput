@@ -29,7 +29,6 @@ fun HelpScreen(activity: MainActivity) = ScrollScreen(stringResource(R.string.he
         SectionTitle(stringResource(R.string.help_keyboards))
         Topic(R.string.help_open_keyboards_title, R.string.help_open_keyboards)
         Topic(R.string.help_gboard_title, R.string.help_gboard)
-        Topic(R.string.help_swiftkey_title, R.string.help_swiftkey)
         ListRow(
             stringResource(R.string.voice_keyboard_turn_on), icon = R.drawable.ic_keyboard,
             onClick = { activity.openSystem(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
@@ -41,20 +40,10 @@ fun HelpScreen(activity: MainActivity) = ScrollScreen(stringResource(R.string.he
         Topic(R.string.help_switch_title, R.string.help_switch)
     }
     SectionCard {
-        SectionTitle(stringResource(R.string.help_apps))
-        Topic(R.string.help_panel_title, R.string.help_panel)
-        Topic(R.string.help_service_title, R.string.help_service)
-        ListRow(
-            stringResource(R.string.voice_input_settings), icon = R.drawable.ic_settings,
-            onClick = { activity.openSystem(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) },
-        )
-    }
-    SectionCard {
         SectionTitle(stringResource(R.string.help_questions))
         Topic(R.string.help_kept_title, R.string.help_kept)
         Topic(R.string.help_wrong_language_title, R.string.help_wrong_language)
         Topic(R.string.help_slow_title, R.string.help_slow)
-        Topic(R.string.help_subtitles_title, R.string.help_subtitles)
     }
 }
 

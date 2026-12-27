@@ -1,4 +1,4 @@
-package dev.notune.transcribe.files
+package dev.notune.transcribe.audio
 
 import android.media.AudioFormat
 import android.media.MediaCodec

@@ -25,8 +25,7 @@ import kotlinx.coroutines.launch
  * One dictation, from opening the microphone to the finished text.
  *
  * Speech is turned into text piece by piece while the user still talks, so a
- * long dictation is ready soon after it ends. The panel, the keyboard and the
- * recognition service only differ in what they do with the [State].
+ * long dictation is ready soon after it ends.
  */
 class Dictation(
     private val engine: Engine,

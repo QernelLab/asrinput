@@ -15,13 +15,5 @@
             android:taskAffinity="dev.notune.transcribe.testpage"
             android:theme="@android:style/Theme.Material.Light"
             android:windowSoftInputMode="adjustResize" />
-        <!-- The background of the store screenshots. -->
-        <activity
-            android:name=".SceneActivity"
-            android:exported="true"
-            android:label="Scene"
-            android:taskAffinity="dev.notune.transcribe.scene"
-            android:theme="@style/Theme.App"
-            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

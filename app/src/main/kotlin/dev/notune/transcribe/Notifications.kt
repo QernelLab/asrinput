@@ -14,8 +14,6 @@ import dev.notune.transcribe.ui.MainActivity
 
 object Notifications {
     const val DICTATION = 1
-    const val FILE = 2
-    const val SUBTITLES = 3
     private const val CHANNEL = "status"
 
     /** A button that starts a service. */
@@ -27,7 +25,6 @@ object Notifications {
         title: String,
         text: String? = null,
         screen: String? = null,
-        progress: Float? = null,
         ongoing: Boolean = true,
         urgent: Boolean = false,
         action: Action? = null,
@@ -48,7 +45,7 @@ object Notifications {
             .setAutoCancel(!ongoing)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setCategory(if (progress != null) NotificationCompat.CATEGORY_PROGRESS else NotificationCompat.CATEGORY_SERVICE)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             // Work that ends within seconds should not flash a notification.
             .setForegroundServiceBehavior(
                 if (urgent) NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE else NotificationCompat.FOREGROUND_SERVICE_DEFERRED,
@@ -59,7 +56,6 @@ object Notifications {
                 ),
             )
             .apply {
-                if (progress != null) setProgress(1000, (progress * 1000).toInt(), progress < 0)
                 if (action != null) {
                     val intent = PendingIntent.getService(
                         context, action.service.action.hashCode(), action.service, PendingIntent.FLAG_IMMUTABLE,

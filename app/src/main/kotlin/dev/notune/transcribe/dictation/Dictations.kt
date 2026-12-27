@@ -25,7 +25,7 @@ class Dictations(
     /** Replaced by tests, which speak through a file. */
     var microphone: (Context) -> AudioInput = ::Microphone
 
-    /** For the panel and the keyboard: the user decides when it ends. */
+    /** For the keyboard: the user decides when it ends. */
     fun start(languageHint: String? = null): Dictation = start(
         microphone(context),
         Dictation.Options(

@@ -10,25 +10,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.notune.transcribe.R
 import dev.notune.transcribe.app
 import dev.notune.transcribe.settings.Settings
-import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(activity: MainActivity) {
@@ -42,12 +36,12 @@ fun SettingsScreen(activity: MainActivity) {
         SectionCard {
             SectionTitle(stringResource(R.string.voice_keyboard))
             SwitchRow(stringResource(R.string.record_on_open), stringResource(R.string.record_on_open_text), null, settings.recordOnOpen)
-            SwitchRow(stringResource(R.string.record_when_hidden), stringResource(R.string.record_when_hidden_text), null, settings.recordWhenHidden)
+            val hidden by settings.recordWhenHidden.flow.collectAsStateWithLifecycle()
+            SwitchRow(stringResource(R.string.record_when_hidden), stringResource(R.string.record_when_hidden_text), null, hidden) {
+                settings.recordWhenHidden.value = it
+                if (it) activity.allowNotifications()
+            }
             SwitchRow(stringResource(R.string.select_inserted), stringResource(R.string.select_inserted_text), null, settings.selectInsertedText)
-        }
-        SectionCard {
-            SectionTitle(stringResource(R.string.subtitles))
-            SubtitleLength(settings)
         }
         SectionCard {
             SectionTitle(stringResource(R.string.appearance))
@@ -58,30 +52,6 @@ fun SettingsScreen(activity: MainActivity) {
                 Choice(stringResource(R.string.theme_dark), null, theme == Settings.Theme.DARK) { settings.theme.value = Settings.Theme.DARK }
             }
         }
-    }
-}
-
-/** How many lines the subtitles have. */
-@Composable
-fun SubtitleLength(settings: Settings) {
-    val lines by settings.subtitleLines.flow.collectAsStateWithLifecycle()
-    val title = stringResource(R.string.subtitle_length)
-    val value = pluralStringResource(R.plurals.lines, lines, lines)
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Row {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
-        }
-        Slider(
-            value = lines.toFloat(),
-            onValueChange = { settings.subtitleLines.value = it.roundToInt() },
-            modifier = Modifier.semantics {
-                contentDescription = title
-                stateDescription = value
-            },
-            valueRange = Settings.SUBTITLE_LINES.first.toFloat()..Settings.SUBTITLE_LINES.last.toFloat(),
-            steps = Settings.SUBTITLE_LINES.count() - 2,
-        )
     }
 }
 

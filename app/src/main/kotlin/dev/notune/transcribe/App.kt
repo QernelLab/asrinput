@@ -8,7 +8,6 @@ import dev.notune.transcribe.dictation.Dictations
 import dev.notune.transcribe.dictation.PendingText
 import dev.notune.transcribe.engine.Engine
 import dev.notune.transcribe.engine.ModelProblem
-import dev.notune.transcribe.files.FileTranscriber
 import dev.notune.transcribe.models.ModelImport
 import dev.notune.transcribe.models.ModelStore
 import dev.notune.transcribe.models.SpeedTest
@@ -28,13 +27,11 @@ class App : Application() {
     val pendingText by lazy { PendingText(this) }
     val modelImport by lazy { ModelImport(this, models, engine, scope) }
     val speedTest by lazy { SpeedTest(this, engine, scope) }
-    val files by lazy { FileTranscriber(this, engine, scope) }
 
     override fun onCreate() {
         super.onCreate()
         // The model check runs in a process of its own and needs none of this.
         if (currentProcess() != packageName) return
-        Upgrade(this).run()  // first, so that everything else finds the models in their place
         models.removeLeftovers()
         models.takeDeadlyModel()?.let { engine.report(ModelProblem(it.title)) }
     }

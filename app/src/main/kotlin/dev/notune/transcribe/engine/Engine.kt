@@ -93,14 +93,13 @@ class Engine(
         val text = turn(priority) { number ->
             val model = ensureLoaded()
             val language = LanguageChoice.resolve(model.info, settings.language.value, listOfNotNull(languageHint) + phoneLanguages())
-            val translate = settings.translate.value && model.info.translates
             // Far more time than any phone needs, so nothing waits forever.
             val watchdog = scope.launch {
                 delay((20 + 10 * audio.size / SAMPLE_RATE) * 1000L)
                 cancelRun(number)
             }
             try {
-                Native.run(model.handle, number, audio, audio.size, language, if (translate) "en" else null, status)
+                Native.run(model.handle, number, audio, audio.size, language, null, status)
                     .toString(Charsets.UTF_8).trim()
             } finally {
                 watchdog.cancel()
@@ -245,8 +244,7 @@ class Engine(
         val opened = turn(Priority.SUBTITLES) { number ->
             val model = ensureLoaded()
             val language = LanguageChoice.resolve(model.info, settings.language.value, phoneLanguages())
-            val translate = settings.translate.value && model.info.translates
-            streaming = model.info.streams && !translate && Native.streamBegin(model.handle, number, language) == Native.OK
+            streaming = model.info.streams && Native.streamBegin(model.handle, number, language) == Native.OK
             if (streaming) generation else -1
         }
         return if (opened >= 0) LiveStream(opened) else null

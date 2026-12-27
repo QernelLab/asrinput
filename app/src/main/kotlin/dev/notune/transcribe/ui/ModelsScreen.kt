@@ -117,7 +117,6 @@ fun ModelsScreen(activity: MainActivity) {
 
         if (selected != null) {
             val setting by app.settings.language.flow.collectAsStateWithLifecycle()
-            val translate by app.settings.translate.flow.collectAsStateWithLifecycle()
             SectionCard {
                 SectionTitle(stringResource(R.string.language))
                 val automatic = stringResource(R.string.language_automatic)
@@ -132,11 +131,6 @@ fun ModelsScreen(activity: MainActivity) {
                     },
                     onClick = if ((info?.languages?.size ?: 0) > 1) ({ choosingLanguage = true }) else null,
                 )
-                if (info?.translates == true) {
-                    SwitchRow(
-                        stringResource(R.string.translate), stringResource(R.string.translate_text), R.drawable.ic_translate, translate,
-                    ) { app.settings.translate.value = it }
-                }
             }
             SpeedCard(app.speedTest)
         }
