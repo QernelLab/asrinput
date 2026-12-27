@@ -23,7 +23,7 @@ LANGUAGES = ["en-US"]
 # Line breaks are chosen by hand so that no line gets too long.
 CAPTIONS = {
     "en-US": ["Speak instead\nof typing", "Words appear\nas you speak", "Switch languages\non the keyboard",
-              "Add models for\nmore languages", "No internet.\nNo account."],
+              "Add models for\nmore languages", "No tracking.\nNo account."],
 }
 
 

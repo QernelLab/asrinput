@@ -45,7 +45,7 @@
     <string name="step_microphone_text">La app solo escucha mientras grabas. Nada de lo que digas sale de tu teléfono.</string>
     <string name="allow_microphone">Permitir micrófono</string>
     <string name="step_model">Añade un modelo de voz</string>
-    <string name="step_model_text">El modelo es lo que entiende la voz. Lo descargas una vez en el navegador; después todo funciona sin conexión.</string>
+    <string name="step_model_text">El modelo es lo que entiende la voz. Lo descargas una vez; después todo funciona sin conexión.</string>
     <string name="add_model">Añadir modelo</string>
     <string name="model_problem_title">%1$s no se puede cargar</string>
     <string name="model_problem_text">La app usa ahora otro modelo. En «Modelo de voz» puedes eliminar el dañado e importarlo de nuevo.</string>
@@ -58,8 +58,11 @@
     <string name="settings">Ajustes</string>
     <string name="help">Ayuda</string>
     <string name="about">Información</string>
-    <string name="privacy_line">Funciona por completo en tu teléfono. La app no puede acceder a internet.</string>
+    <string name="privacy_line">La voz se procesa por completo en tu teléfono. La app solo se conecta a internet para descargar modelos.</string>
     <string name="download_named">Descargar %1$s</string>
+    <string name="download_failed">La descarga ha fallado. Comprueba tu conexión a internet y vuelve a intentarlo.</string>
+    <string name="download_done">Listo y en uso</string>
+    <string name="download_running">Descargando %1$s…</string>
     <string name="models_installed">En este teléfono</string>
     <string name="model_included">Incluido</string>
     <string name="model_present">Ya está en este teléfono</string>
@@ -79,7 +82,7 @@
     <string name="replace_title">¿Reemplazar %1$s?</string>
     <string name="replace_text">Ya hay un modelo con este nombre. Solo se reemplazará cuando se haya comprobado el archivo nuevo.</string>
     <string name="delete_title">¿Eliminar %1$s?</string>
-    <string name="delete_text">Para volver a usarlo tendrás que importarlo de nuevo.</string>
+    <string name="delete_text">Para volver a usarlo tendrás que descargarlo o importarlo de nuevo.</string>
     <string name="delete_named">Eliminar %1$s</string>
     <string name="language">Idioma</string>
     <string name="spoken_language">Idioma hablado</string>
@@ -92,7 +95,7 @@
     <string name="speed_fast">Muy bien.</string>
     <string name="speed_fine">Bien para dictar.</string>
     <string name="speed_slow">Lento. El texto va por detrás de tu voz.</string>
-    <string name="models_recommended_text">Las descargas se abren en el navegador. Abre el archivo descargado con esta app o impórtalo aquí.</string>
+    <string name="models_recommended_text">Toca un modelo para descargarlo y usarlo. La app solo se conecta a internet para esto.</string>
     <string name="models_more">Más modelos</string>
     <string name="settings_recording">Grabación</string>
     <string name="stop_after_pause">Detener tras una pausa</string>
@@ -124,7 +127,7 @@
     <string name="help_wrong_language">Elige tu idioma en «Modelo de voz».</string>
     <string name="version">Versión %1$s</string>
     <string name="privacy">Privada por diseño</string>
-    <string name="privacy_text">La app no tiene permiso de internet, ni cuenta, ni rastreo. Las grabaciones solo están en memoria hasta convertirse en texto y nunca se guardan.</string>
+    <string name="privacy_text">Sin cuenta ni rastreo. La app solo se conecta a internet cuando descargas un modelo de voz. Las grabaciones solo están en memoria hasta convertirse en texto y nunca se guardan ni se envían.</string>
     <string name="license_texts">Textos de las licencias</string>
     <string name="licenses">Hecha con</string>
 </resources>

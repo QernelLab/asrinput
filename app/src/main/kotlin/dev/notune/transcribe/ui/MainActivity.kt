@@ -144,7 +144,6 @@ class MainActivity : ComponentActivity() {
     fun openAppSettings(packageName: String = this.packageName) =
         openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
-    /** The app has no internet access. The browser does the download. */
     fun openInBrowser(url: String) = openSystem(Intent(Intent.ACTION_VIEW, url.toUri()))
 
     fun openSystem(intent: Intent): Boolean = try {

@@ -45,7 +45,7 @@
     <string name="step_microphone_text">Die App hört nur zu, während du aufnimmst. Nichts, was du sagst, verlässt dein Handy.</string>
     <string name="allow_microphone">Mikrofon erlauben</string>
     <string name="step_model">Sprachmodell hinzufügen</string>
-    <string name="step_model_text">Das Modell versteht deine Sprache. Du lädst es einmal im Browser herunter, danach funktioniert alles offline.</string>
+    <string name="step_model_text">Das Modell versteht deine Sprache. Du lädst es einmal herunter, danach funktioniert alles offline.</string>
     <string name="add_model">Modell hinzufügen</string>
     <string name="model_problem_title">%1$s lässt sich nicht laden</string>
     <string name="model_problem_text">Die App benutzt jetzt ein anderes Modell. Unter „Sprachmodell“ kannst du das defekte löschen und neu importieren.</string>
@@ -58,8 +58,11 @@
     <string name="settings">Einstellungen</string>
     <string name="help">Hilfe</string>
     <string name="about">Über die App</string>
-    <string name="privacy_line">Läuft komplett auf deinem Handy. Die App hat keinen Internetzugriff.</string>
+    <string name="privacy_line">Sprache wird komplett auf deinem Handy verarbeitet. Die App geht nur online, um Modelle herunterzuladen.</string>
     <string name="download_named">%1$s herunterladen</string>
+    <string name="download_failed">Der Download ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es nochmal.</string>
+    <string name="download_done">Bereit und in Benutzung</string>
+    <string name="download_running">%1$s wird heruntergeladen…</string>
     <string name="models_installed">Auf diesem Handy</string>
     <string name="model_included">Enthalten</string>
     <string name="model_present">Schon auf diesem Handy</string>
@@ -79,7 +82,7 @@
     <string name="replace_title">%1$s ersetzen?</string>
     <string name="replace_text">Ein Modell mit diesem Namen gibt es schon. Es wird erst ersetzt, wenn die neue Datei geprüft ist.</string>
     <string name="delete_title">%1$s löschen?</string>
-    <string name="delete_text">Um es wieder zu benutzen, musst du es neu importieren.</string>
+    <string name="delete_text">Um es wieder zu benutzen, musst du es neu herunterladen oder importieren.</string>
     <string name="delete_named">%1$s löschen</string>
     <string name="language">Sprache</string>
     <string name="spoken_language">Gesprochene Sprache</string>
@@ -92,7 +95,7 @@
     <string name="speed_fast">Sehr gut.</string>
     <string name="speed_fine">Gut zum Diktieren.</string>
     <string name="speed_slow">Langsam. Der Text kommt deiner Stimme nicht hinterher.</string>
-    <string name="models_recommended_text">Downloads öffnen sich im Browser. Öffne die fertige Datei mit dieser App oder importiere sie hier.</string>
+    <string name="models_recommended_text">Tippe auf ein Modell, um es herunterzuladen und zu benutzen. Nur dafür geht die App online.</string>
     <string name="models_more">Weitere Modelle</string>
     <string name="settings_recording">Aufnahme</string>
     <string name="stop_after_pause">Nach einer Pause stoppen</string>
@@ -124,7 +127,7 @@
     <string name="help_wrong_language">Stelle deine Sprache unter „Sprachmodell“ ein.</string>
     <string name="version">Version %1$s</string>
     <string name="privacy">Von Grund auf privat</string>
-    <string name="privacy_text">Die App hat keine Internet-Berechtigung, kein Konto und kein Tracking. Aufnahmen bleiben nur im Arbeitsspeicher, bis sie Text sind, und werden nie gespeichert.</string>
+    <string name="privacy_text">Kein Konto und kein Tracking. Die App geht nur online, wenn du ein Sprachmodell herunterlädst. Aufnahmen bleiben nur im Arbeitsspeicher, bis sie Text sind, und werden nie gespeichert oder gesendet.</string>
     <string name="license_texts">Lizenztexte</string>
     <string name="licenses">Gebaut mit</string>
 </resources>

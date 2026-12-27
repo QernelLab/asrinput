@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -52,6 +53,7 @@ import dev.notune.transcribe.engine.LanguageChoice
 import dev.notune.transcribe.engine.LanguageNames
 import dev.notune.transcribe.engine.ModelInfo
 import dev.notune.transcribe.models.Catalog
+import dev.notune.transcribe.models.CatalogModel
 import dev.notune.transcribe.models.InstalledModel
 import dev.notune.transcribe.models.ModelImport
 import dev.notune.transcribe.models.SpeedTest
@@ -63,6 +65,8 @@ fun ModelsScreen(activity: MainActivity) {
     val models by app.models.models.collectAsStateWithLifecycle()
     val selectedId by app.models.selectedId.collectAsStateWithLifecycle()
     val import by app.modelImport.state.collectAsStateWithLifecycle()
+    val download by app.modelImport.download.collectAsStateWithLifecycle()
+    val working = import is ModelImport.State.Copying || import is ModelImport.State.Downloading || import is ModelImport.State.Checking
     val selected = models.firstOrNull { it.id == selectedId }
     val info by produceState<ModelInfo?>(null, selected) { value = selected?.let { app.models.info(it) } }
     var deleting by remember { mutableStateOf<InstalledModel?>(null) }
@@ -81,6 +85,15 @@ fun ModelsScreen(activity: MainActivity) {
     // The result of an import is old news when the user comes back later.
     DisposableEffect(Unit) { onDispose { if (!activity.isChangingConfigurations) app.modelImport.dismiss() } }
 
+    // Android may stop a download soon after the screen turns off.
+    if (working && download != null) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = false }
+        }
+    }
+
     ScrollScreen(stringResource(R.string.model), activity::back) {
         SectionCard {
             SectionTitle(stringResource(R.string.models_installed))
@@ -94,7 +107,8 @@ fun ModelsScreen(activity: MainActivity) {
                     }, onDelete = { deleting = model })
                 }
             }
-            ImportRow(app.modelImport, import, onPick = pick)
+            // A download shows its progress in the list of models below.
+            ImportRow(app.modelImport, if (download == null) import else ModelImport.State.Idle, onPick = if (working) null else pick)
         }
 
         if (selected != null) {
@@ -129,7 +143,16 @@ fun ModelsScreen(activity: MainActivity) {
                 val collator = java.text.Collator.getInstance(locale)
                 Catalog.models.filter { it != Catalog.included }.map { it.title(locale) to it }.sortedWith { a, b -> collator.compare(a.first, b.first) }
             }
-            for ((title, model) in catalog) CatalogRow(title, model.size, models.any { it.id == model.id }) { activity.openInBrowser(model.url) }
+            for ((title, model) in catalog) {
+                CatalogRow(
+                    title, model, models.any { it.id == model.id }, app.modelImport,
+                    if (download == model) import else ModelImport.State.Idle,
+                    onDownload = if (working) null else ({
+                        app.speedTest.reset()
+                        app.modelImport.download(model)
+                    }),
+                )
+            }
         }
     }
 
@@ -192,7 +215,7 @@ private fun ModelRow(model: InstalledModel, selected: Boolean, onSelect: () -> U
 
 /** The way in for a model file, and how far it got. */
 @Composable
-private fun ImportRow(import: ModelImport, state: ModelImport.State, onPick: () -> Unit) {
+private fun ImportRow(import: ModelImport, state: ModelImport.State, onPick: (() -> Unit)?) {
     val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     when (state) {
         is ModelImport.State.Copying -> Working(stringResource(R.string.import_copying, state.title), state.progress, import::cancel)
@@ -202,20 +225,7 @@ private fun ImportRow(import: ModelImport, state: ModelImport.State, onPick: () 
             ListRow(stringResource(R.string.import_model), icon = R.drawable.ic_add, onClick = onPick)
         }
         is ModelImport.State.Failed -> {
-            ListRow(
-                stringResource(
-                    when (state.problem) {
-                        ModelImport.Problem.CANNOT_READ -> R.string.import_cannot_read
-                        ModelImport.Problem.NO_SPACE -> R.string.import_no_space
-                        ModelImport.Problem.NOT_A_MODEL -> R.string.import_not_a_model
-                        ModelImport.Problem.INCOMPLETE -> R.string.import_incomplete
-                        ModelImport.Problem.DOES_NOT_RUN -> R.string.import_does_not_run
-                    },
-                ),
-                live,
-                icon = R.drawable.ic_error,
-                supporting = if (state.problem == ModelImport.Problem.NO_SPACE) stringResource(R.string.import_free_space, size(state.missingBytes)) else null,
-            )
+            FailedRow(state, live)
             ListRow(stringResource(R.string.import_model), icon = R.drawable.ic_add, onClick = onPick)
         }
         else -> ListRow(
@@ -224,6 +234,23 @@ private fun ImportRow(import: ModelImport, state: ModelImport.State, onPick: () 
         )
     }
 }
+
+@Composable
+private fun FailedRow(state: ModelImport.State.Failed, modifier: Modifier) = ListRow(
+    stringResource(
+        when (state.problem) {
+            ModelImport.Problem.CANNOT_READ -> R.string.import_cannot_read
+            ModelImport.Problem.NO_SPACE -> R.string.import_no_space
+            ModelImport.Problem.NOT_A_MODEL -> R.string.import_not_a_model
+            ModelImport.Problem.INCOMPLETE -> R.string.import_incomplete
+            ModelImport.Problem.DOES_NOT_RUN -> R.string.import_does_not_run
+            ModelImport.Problem.DOWNLOAD_FAILED -> R.string.download_failed
+        },
+    ),
+    modifier,
+    icon = R.drawable.ic_error,
+    supporting = if (state.problem == ModelImport.Problem.NO_SPACE) stringResource(R.string.import_free_space, size(state.missingBytes)) else null,
+)
 
 @Composable
 private fun Working(text: String, progress: Float, onCancel: () -> Unit) {
@@ -260,19 +287,33 @@ private fun SpeedCard(test: SpeedTest) {
     }
 }
 
+/** One tap downloads the model and uses it. [state] is that of this model only. */
 @Composable
-private fun CatalogRow(title: String, bytes: Long, present: Boolean, onDownload: () -> Unit) = ListRow(
-    title,
-    supporting = size(bytes),
-    onClick = if (present) null else onDownload,
-    trailing = {
-        if (present) {
-            AppIcon(R.drawable.ic_check, description = stringResource(R.string.model_present), tint = MaterialTheme.colorScheme.primary)
-        } else {
-            AppIcon(R.drawable.ic_download, description = stringResource(R.string.download_named, title), tint = MaterialTheme.colorScheme.primary)
+private fun CatalogRow(
+    title: String, model: CatalogModel, present: Boolean, import: ModelImport, state: ModelImport.State, onDownload: (() -> Unit)?,
+) {
+    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    when (state) {
+        is ModelImport.State.Downloading -> Working(stringResource(R.string.download_running, title), state.progress, import::cancel)
+        is ModelImport.State.Checking -> Working(stringResource(R.string.import_checking, title), -1f, import::cancel)
+        else -> {
+            ListRow(
+                title,
+                if (state is ModelImport.State.Done) live else Modifier,
+                supporting = if (state is ModelImport.State.Done) stringResource(R.string.download_done) else size(model.size),
+                onClick = if (present) null else onDownload,
+                trailing = {
+                    if (present) {
+                        AppIcon(R.drawable.ic_check, description = stringResource(R.string.model_present), tint = MaterialTheme.colorScheme.primary)
+                    } else {
+                        AppIcon(R.drawable.ic_download, description = stringResource(R.string.download_named, title), tint = MaterialTheme.colorScheme.primary)
+                    }
+                },
+            )
+            if (state is ModelImport.State.Failed) FailedRow(state, live)
         }
-    },
-)
+    }
+}
 
 @Composable
 private fun LanguageDialog(info: ModelInfo, current: String, onChoose: (String) -> Unit, onDismiss: () -> Unit) {

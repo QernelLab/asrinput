@@ -1,4 +1,4 @@
-Speak instead of typing, in any app. Qernel Voice is a voice keyboard that turns speech into text entirely on your phone. It does not even have permission to use the internet.
+Speak instead of typing, in any app. Qernel Voice is a voice keyboard that turns speech into text entirely on your phone. What you say never leaves it.
 
 LIVE VOICE TYPING
 • Words appear while you speak
@@ -11,11 +11,12 @@ NEXT TO YOUR KEYBOARD
 
 MANY LANGUAGES
 • English, Russian and Ukrainian are included
-• Models for many more languages can be added: they are downloaded in your browser and imported
+• Models for many more languages can be added with one tap
 • Change the language right on the keyboard
 
 PRIVATE
-• No internet permission, no account, no ads, no tracking
+• Speech is never sent anywhere: the app only goes online to download models that you choose
+• No account, no ads, no tracking
 • Recordings are never stored
 • Dictation cannot be started in fields marked as password fields
 • Open source

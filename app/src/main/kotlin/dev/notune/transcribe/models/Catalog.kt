@@ -10,7 +10,7 @@ data class CatalogModel(val id: String, val size: Long, val languages: List<Stri
     fun title(locale: Locale) = LanguageNames.title(languages, locale)
 }
 
-/** All models of tinyasr. The app only links to them; the browser downloads. */
+/** All models of tinyasr. [ModelImport] downloads the ones that the user chooses. */
 object Catalog {
     private fun model(name: String, size: Long, codes: String) = CatalogModel("$name.tzf", size, codes.split(','))
 

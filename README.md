@@ -1,15 +1,15 @@
 # Qernel Voice
 
-**Offline voice typing for Android.** A voice keyboard with on-device Automatic Speech Recognition (ASR): speak, and the words appear in any app while you talk. The app has no internet permission, no account and no tracking, and it never stores recordings.
+**Offline voice typing for Android.** A voice keyboard with on-device Automatic Speech Recognition (ASR): speak, and the words appear in any app while you talk. Speech never leaves the phone: the app only goes online to download speech models that you choose. It has no account and no tracking, and it never stores recordings.
 
 ## What it does
 
 - **Live typing**: words appear while you speak, and correct themselves until the phrase is finished
 - **Works next to your keyboard**: speak with Qernel Voice, type with Gboard, Samsung Keyboard or any other
 - **Language key**: switch the language, and the speech model with it, right on the keyboard
-- **38 speech models** from [tinyasr](https://github.com/dkaraush/tinyasr), about 30 to 40 MB each. English, Russian and Ukrainian are included; the others are downloaded in the browser and imported.
+- **38 speech models** from [tinyasr](https://github.com/dkaraush/tinyasr), about 30 to 40 MB each. English, Russian and Ukrainian are included; the others are downloaded in the app with one tap, or imported from a file.
 - **Quick corrections**: slide along the space bar to move the cursor, and from backspace to the left to delete words
-- **Private**: no internet permission at all. Dictation cannot be started in fields that are marked as password fields.
+- **Private**: speech is recognized on the phone and never sent anywhere. The internet permission is only used to download models. Dictation cannot be started in fields that are marked as password fields.
 
 The app is available in English, German, Spanish, Catalan, French, Italian, Portuguese and Russian. It needs Android 8 or newer and a 64-bit processor.
 
@@ -64,7 +64,7 @@ Everything is in `app/src/main/kotlin/dev/notune/transcribe`:
 | `dictation` | a recording and how it becomes text; text that could not be inserted |
 | `engine` | the one loaded model, and what it reports |
 | `audio` | microphone, resampling, audio focus |
-| `models` | the list of models, import, speed test |
+| `models` | the list of models, download, import, speed test |
 | `ui`, `settings` | the screens of the app |
 
 `app/src/main/cpp/native.cpp` connects Kotlin with tinyasr, which is in `third_party/tinyasr`. Releases are described in [docs/releasing.md](docs/releasing.md).

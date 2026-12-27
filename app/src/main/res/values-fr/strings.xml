@@ -45,7 +45,7 @@
     <string name="step_microphone_text">L’application n’écoute que pendant l’enregistrement. Rien de ce que vous dites ne quitte votre téléphone.</string>
     <string name="allow_microphone">Autoriser le micro</string>
     <string name="step_model">Ajoutez un modèle vocal</string>
-    <string name="step_model_text">C’est le modèle qui comprend la parole. Vous le téléchargez une fois dans le navigateur, puis tout fonctionne hors ligne.</string>
+    <string name="step_model_text">C’est le modèle qui comprend la parole. Vous le téléchargez une fois, puis tout fonctionne hors ligne.</string>
     <string name="add_model">Ajouter un modèle</string>
     <string name="model_problem_title">%1$s ne se charge pas</string>
     <string name="model_problem_text">L’application utilise maintenant un autre modèle. Sous « Modèle vocal », vous pouvez supprimer le modèle défectueux et l’importer à nouveau.</string>
@@ -58,8 +58,11 @@
     <string name="settings">Paramètres</string>
     <string name="help">Aide</string>
     <string name="about">À propos</string>
-    <string name="privacy_line">Fonctionne entièrement sur votre téléphone. L’application n’a pas accès à Internet.</string>
+    <string name="privacy_line">La parole est traitée entièrement sur votre téléphone. L’application ne se connecte à Internet que pour télécharger des modèles.</string>
     <string name="download_named">Télécharger %1$s</string>
+    <string name="download_failed">Le téléchargement a échoué. Vérifiez votre connexion Internet et réessayez.</string>
+    <string name="download_done">Prêt et utilisé</string>
+    <string name="download_running">Téléchargement de %1$s…</string>
     <string name="models_installed">Sur ce téléphone</string>
     <string name="model_included">Inclus</string>
     <string name="model_present">Déjà sur ce téléphone</string>
@@ -79,7 +82,7 @@
     <string name="replace_title">Remplacer %1$s ?</string>
     <string name="replace_text">Un modèle portant ce nom existe déjà. Il ne sera remplacé qu’une fois le nouveau fichier vérifié.</string>
     <string name="delete_title">Supprimer %1$s ?</string>
-    <string name="delete_text">Pour l’utiliser à nouveau, il faudra le réimporter.</string>
+    <string name="delete_text">Pour l’utiliser à nouveau, il faudra le télécharger ou l’importer à nouveau.</string>
     <string name="delete_named">Supprimer %1$s</string>
     <string name="language">Langue</string>
     <string name="spoken_language">Langue parlée</string>
@@ -92,7 +95,7 @@
     <string name="speed_fast">Très bien.</string>
     <string name="speed_fine">Bien pour la dictée.</string>
     <string name="speed_slow">Lent. Le texte n’arrive pas à suivre votre voix.</string>
-    <string name="models_recommended_text">Les téléchargements s’ouvrent dans le navigateur. Ouvrez ensuite le fichier avec cette application ou importez-le ici.</string>
+    <string name="models_recommended_text">Touchez un modèle pour le télécharger et l’utiliser. L’application ne se connecte à Internet que pour cela.</string>
     <string name="models_more">Plus de modèles</string>
     <string name="settings_recording">Enregistrement</string>
     <string name="stop_after_pause">Arrêter après une pause</string>
@@ -124,7 +127,7 @@
     <string name="help_wrong_language">Choisissez votre langue sous « Modèle vocal ».</string>
     <string name="version">Version %1$s</string>
     <string name="privacy">Privée par conception</string>
-    <string name="privacy_text">L’application n’a ni autorisation Internet, ni compte, ni suivi. Les enregistrements restent en mémoire vive jusqu’à leur transcription et ne sont jamais conservés.</string>
+    <string name="privacy_text">Ni compte, ni suivi. L’application ne se connecte à Internet que lorsque vous téléchargez un modèle vocal. Les enregistrements restent en mémoire vive jusqu’à leur transcription et ne sont jamais conservés ni envoyés.</string>
     <string name="license_texts">Textes des licences</string>
     <string name="licenses">Conçue avec</string>
 </resources>

@@ -31,7 +31,7 @@ Everything is in `fastlane/metadata/android/en-US`:
 | Privacy policy | https://github.com/QernelLab/asrinput/blob/main/PRIVACY.md |
 | Ads | No |
 | App access | All functions are available without an account |
-| Data safety: does the app collect or share user data? | No. Speech is processed only on the phone and never sent anywhere; the app has no internet permission. |
+| Data safety: does the app collect or share user data? | No. Speech is processed only on the phone and never sent anywhere. The app uses the internet only to download speech models from GitHub when the user taps one, and sends no user data with that. |
 | Government app, financial features, health | No, none |
 | Target audience | 18 and over is the simplest choice; younger groups bring more rules |
 | Content rating | Category "Utility"; answer every question about content with no |

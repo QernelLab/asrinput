@@ -45,7 +45,7 @@
     <string name="step_microphone_text">Приложение слушает только во время записи. Ваши слова не покидают телефон.</string>
     <string name="allow_microphone">Разрешить микрофон</string>
     <string name="step_model">Добавьте речевую модель</string>
-    <string name="step_model_text">Модель понимает речь. Её нужно один раз скачать в браузере, дальше всё работает без интернета.</string>
+    <string name="step_model_text">Модель понимает речь. Её нужно один раз скачать, дальше всё работает без интернета.</string>
     <string name="add_model">Добавить модель</string>
     <string name="model_problem_title">%1$s не загружается</string>
     <string name="model_problem_text">Сейчас используется другая модель. В разделе «Речевая модель» можно удалить повреждённую и импортировать её заново.</string>
@@ -58,8 +58,11 @@
     <string name="settings">Настройки</string>
     <string name="help">Справка</string>
     <string name="about">О приложении</string>
-    <string name="privacy_line">Работает полностью на телефоне. У приложения нет доступа к интернету.</string>
+    <string name="privacy_line">Речь обрабатывается полностью на телефоне. Приложение выходит в интернет только для скачивания моделей.</string>
     <string name="download_named">Скачать %1$s</string>
+    <string name="download_failed">Не удалось скачать. Проверьте подключение к интернету и повторите попытку.</string>
+    <string name="download_done">Готова и используется</string>
+    <string name="download_running">Скачивание %1$s…</string>
     <string name="models_installed">На этом телефоне</string>
     <string name="model_included">Встроена</string>
     <string name="model_present">Уже на этом телефоне</string>
@@ -79,7 +82,7 @@
     <string name="replace_title">Заменить %1$s?</string>
     <string name="replace_text">Модель с таким именем уже есть. Она будет заменена только после проверки нового файла.</string>
     <string name="delete_title">Удалить %1$s?</string>
-    <string name="delete_text">Чтобы снова использовать её, потребуется новый импорт.</string>
+    <string name="delete_text">Чтобы снова использовать её, потребуется скачать или импортировать её заново.</string>
     <string name="delete_named">Удалить %1$s</string>
     <string name="language">Язык</string>
     <string name="spoken_language">Язык речи</string>
@@ -92,7 +95,7 @@
     <string name="speed_fast">Отлично.</string>
     <string name="speed_fine">Хорошо для диктовки.</string>
     <string name="speed_slow">Медленно. Текст не успевает за голосом.</string>
-    <string name="models_recommended_text">Загрузки открываются в браузере. Готовый файл откройте в этом приложении или импортируйте здесь.</string>
+    <string name="models_recommended_text">Нажмите на модель, чтобы скачать и использовать её. Приложение выходит в интернет только для этого.</string>
     <string name="models_more">Другие модели</string>
     <string name="settings_recording">Запись</string>
     <string name="stop_after_pause">Останавливать после паузы</string>
@@ -124,7 +127,7 @@
     <string name="help_wrong_language">Укажите свой язык в разделе «Речевая модель».</string>
     <string name="version">Версия %1$s</string>
     <string name="privacy">Приватность по умолчанию</string>
-    <string name="privacy_text">У приложения нет разрешения на интернет, учётной записи и слежки. Записи находятся в памяти, пока не станут текстом, и никогда не сохраняются.</string>
+    <string name="privacy_text">Без учётной записи и слежки. Приложение выходит в интернет, только когда вы скачиваете речевую модель. Записи находятся в памяти, пока не станут текстом, и никогда не сохраняются и не отправляются.</string>
     <string name="license_texts">Тексты лицензий</string>
     <string name="licenses">Создано на основе</string>
 </resources>

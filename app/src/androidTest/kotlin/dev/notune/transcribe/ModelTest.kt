@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import dev.notune.transcribe.engine.Engine
+import dev.notune.transcribe.models.Catalog
 import dev.notune.transcribe.models.ModelImport.Problem
 import dev.notune.transcribe.models.ModelImport.State
 import dev.notune.transcribe.models.ModelStore
@@ -89,6 +90,29 @@ class ModelTest {
         assertEquals(Speech.words, Speech.plain(transcribe()))
         assertNoLeftovers()
         assertNull(app.engine.problem.value)
+    }
+
+    /** Needs the internet, and downloads 30 MB. */
+    @Test fun modelIsDownloadedAndUsed() {
+        val model = Catalog.find("en-fa.tzf")!!
+        assumeTrue("already on this phone", app.models.find(model.id) == null)
+        try {
+            app.modelImport.download(model)
+            runBlocking { withTimeout(60_000) { app.modelImport.state.first { it is State.Downloading && it.progress > 0 } } }
+            app.modelImport.cancel()
+            runBlocking { withTimeout(5_000) { app.modelImport.state.first { it is State.Idle } } }
+            assertNull("cancelled", app.models.find(model.id))
+            assertNoLeftovers()
+
+            app.modelImport.download(model)
+            val result = runBlocking { withTimeout(180_000) { app.modelImport.state.first { it is State.Done || it is State.Failed } } }
+            assertTrue("$result", result is State.Done)
+            assertEquals(model.id, app.models.selected()?.id)
+            assertEquals(Speech.words, Speech.plain(transcribe()))
+            assertNoLeftovers()
+        } finally {
+            app.models.find(model.id)?.let(app.models::delete)
+        }
     }
 
     /** As a file manager or a browser does it. */

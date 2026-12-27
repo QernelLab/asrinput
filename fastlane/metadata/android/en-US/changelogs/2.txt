@@ -1,0 +1,1 @@
+Speech models are now downloaded inside the app: tap one in the list, and it is downloaded, checked and used. For this the app now has the internet permission. It only goes online when you download a model; your speech never leaves your phone.
